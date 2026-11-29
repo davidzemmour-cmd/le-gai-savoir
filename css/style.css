@@ -552,7 +552,7 @@ button, input, select, textarea { font: inherit; }
 .ligne-cours .supprimer:hover { background: var(--rouge-clair); }
 .actions-cours { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .actions-cours .saisie.petit { flex: 1 1 160px; }
-.texte-lu { white-space: pre-wrap; font-family: var(--corps); font-size: 14px; background: #FFFBEB; border: 1.5px dashed var(--ocre); border-radius: 8px; padding: 10px; margin: 0; max-height: 420px; overflow: auto; }
+.texte-lu { width: 100%; resize: vertical; white-space: pre-wrap; font-family: var(--corps); font-size: 14px; background: #FFFBEB; border: 1.5px dashed var(--ocre); border-radius: 8px; padding: 10px; margin: 0; max-height: 420px; overflow: auto; }
 
 
 /* ---------- Espace parents ---------- */

@@ -119,11 +119,15 @@ function carteDocument(d, parId) {
     matieres.map((m) => '<option value="' + m.id + '"' + (d.matiere_id === m.id ? " selected" : "") + ">" + echapper(m.libelle) + "</option>").join("") +
     "</select>" +
     (lu ? '<button type="button" class="bouton petit plein" data-utiliser="' + d.id + '">Utiliser</button>' : "") +
-    (lu ? '<button type="button" class="bouton petit" data-voir="' + d.id + '">' + (estOuvert ? "Masquer le texte" : "Texte lu") + "</button>" : "") +
+    (lu ? '<button type="button" class="bouton petit" data-voir="' + d.id + '">' + (estOuvert ? "Fermer le texte" : "Texte lu") + "</button>" : "") +
     '<button type="button" class="bouton petit" data-original="' + d.id + '">Original</button>' +
     (!lu && !lecture ? '<button type="button" class="bouton petit ocre" data-relire="' + d.id + '">Relire</button>' : "") +
     "</div>" +
-    (estOuvert ? '<pre class="texte-lu">' + echapper(d.texte_extrait ?? "") + "</pre>" : "") +
+    (estOuvert
+      ? '<p class="aide">Vérifiez le texte lu par l\'IA et corrigez-le si besoin (un mot mal lu fausse les leçons et les contrôles).</p>' +
+        '<textarea class="texte-lu" data-texte-doc="' + d.id + '" rows="12">' + echapper(d.texte_extrait ?? "") + "</textarea>" +
+        '<div class="actions-cours"><button type="button" class="bouton petit plein" data-enregistrer-texte="' + d.id + '">Enregistrer la correction</button></div>'
+      : "") +
     "</article>";
 }
 
@@ -150,6 +154,18 @@ function brancher() {
   tous("[data-supprimer]", (b) => b.addEventListener("click", () => supprimer(b.dataset.supprimer)));
   tous("[data-voir]", (b) => b.addEventListener("click", () => {
     ouvert = ouvert === b.dataset.voir ? null : b.dataset.voir; dessiner(true);
+  }));
+  tous("[data-enregistrer-texte]", (b) => b.addEventListener("click", async () => {
+    const id = b.dataset.enregistrerTexte;
+    const texte = document.querySelector('[data-texte-doc="' + id + '"]').value;
+    const { data: ok, error } = await etat.supabase.from("documents").update({ texte_extrait: texte }).eq("id", id).select("id");
+    if (error || !ok || !ok.length) return dessiner(true, "La correction n'a pas pu être enregistrée" + (error ? " : " + error.message : "."));
+    const d = documents.find((x) => x.id === id);
+    if (d) d.texte_extrait = texte;
+    ouvert = null;
+    dessiner(true);
+    const zone = document.querySelector(".sous-titre");
+    if (zone) zone.insertAdjacentHTML("afterend", '<div class="message info">Texte corrigé enregistré. Les prochaines leçons et contrôles l\'utiliseront.</div>');
   }));
   tous("[data-relire]", (b) => b.addEventListener("click", () => lire(b.dataset.relire, true)));
   tous("[data-original]", (b) => b.addEventListener("click", () => ouvrirOriginal(b.dataset.original)));
