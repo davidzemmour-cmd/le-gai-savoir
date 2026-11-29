@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, figure, libelleMatiere, libelleNiveau, dateCourte,
-  appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite,
+  appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume,
 } from "../commun.js";
 
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
@@ -161,6 +161,7 @@ async function rendre(c, enTete, questions) {
   };
   dessiner();
   const minuteur = setInterval(dessiner, 1000);
+  const libererEcran = await garderEcranAllume();
 
   try {
     const resultat = await appelerFonction("corriger-controle", {
@@ -168,11 +169,13 @@ async function rendre(c, enTete, questions) {
       reponses: questions.map((q) => ({ question_id: q.id, reponse: valeurs[q.id] ?? "" })),
     });
     clearInterval(minuteur);
+    libererEcran();
     effacerBrouillon(c.id);
     corrigesRecus[c.id] = resultat;
     afficherCorrection({ ...c, statut: "termine", note_sur_20: resultat.note_sur_20 }, enTete, resultat);
   } catch (e) {
     clearInterval(minuteur);
+    libererEcran();
     sec.hidden = true;
     form.closest("article").hidden = false;
     const msg = document.getElementById("msgCopie");

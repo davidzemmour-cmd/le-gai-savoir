@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, markdown, figure, blocSources, libelleMatiere, libelleNiveau,
-  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite,
+  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume,
 } from "../commun.js";
 
 function avertissementVerification(id) {
@@ -52,7 +52,9 @@ function brancherVerification(type, id, reafficher) {
     }, 1000);
     bouton.textContent = "Vérification…";
     try {
-      const r = await appelerFonction("relire-contenu", { type, id });
+      const libererEcran = await garderEcranAllume();
+      let r;
+      try { r = await appelerFonction("relire-contenu", { type, id }, { reessayer: true }); } finally { libererEcran(); }
       clearInterval(minuteur);
       const ok = !!(r.relecture && r.relecture.effectuee);
       try {

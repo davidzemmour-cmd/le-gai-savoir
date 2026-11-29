@@ -5,7 +5,7 @@
 
 import { echapper } from "../outils.js";
 import { prendrePhotos } from "../camera.js";
-import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier } from "../commun.js";
+import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier, garderEcranAllume } from "../commun.js";
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
 const NB_MATIERES_VISIBLES = 6;
@@ -327,6 +327,7 @@ async function preparer(matieres) {
   };
   dessinerProgression();
   const minuteur = setInterval(dessinerProgression, 1000);
+  const libererEcran = await garderEcranAllume();
 
   try {
     const corps = {
@@ -346,7 +347,7 @@ async function preparer(matieres) {
     let verifie = true;
     let raison = "";
     try {
-      const relu = await appelerFonction("relire-contenu", { type: redige.type, id: redige.id });
+      const relu = await appelerFonction("relire-contenu", { type: redige.type, id: redige.id }, { reessayer: true });
       verifie = !!(relu.relecture && relu.relecture.effectuee);
       if (!verifie) raison = "relecture écartée" + (relu.relecture && relu.relecture.ecartee ? " (" + relu.relecture.ecartee + ")" : "");
     } catch (e) {
@@ -358,12 +359,14 @@ async function preparer(matieres) {
     dessinerProgression();
 
     clearInterval(minuteur);
+    libererEcran();
     enCours = false;
     choix.theme = "";
     try { sessionStorage.setItem("gai-savoir-verifie-" + redige.id, verifie ? "1" : "0"); } catch (x) { /* rien */ }
     location.hash = "#/" + redige.type + "/" + redige.id;
   } catch (e) {
     clearInterval(minuteur);
+    libererEcran();
     enCours = false;
     form.hidden = false;
     prog.hidden = true;

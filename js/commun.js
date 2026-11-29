@@ -114,9 +114,19 @@ export function dateCourte(iso) {
 // Appel d'une Edge Function, avec un message d'erreur lisible
 // ---------------------------------------------------------------------
 
-export async function appelerFonction(nom, corps) {
-  const { data, error } = await etat.supabase.functions.invoke(nom, { body: corps });
+export async function appelerFonction(nom, corps, options = {}) {
+  let { data, error } = await etat.supabase.functions.invoke(nom, { body: corps });
+  // Connexion coupee avant la reponse (veille, reseau) : un second essai si l'appel peut etre refait sans risque
+  const coupure = (e) => e && (e.name === "FunctionsFetchError" || /Failed to send a request/i.test(e.message));
+  if (coupure(error) && options.reessayer) {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    ({ data, error } = await etat.supabase.functions.invoke(nom, { body: corps }));
+  }
   if (error) {
+    if (coupure(error)) {
+      throw new Error("La connexion avec le serveur a été interrompue avant la réponse (téléphone mis en veille, " +
+        "réseau coupé, ou traitement trop long). Réessayez en gardant l'application ouverte.");
+    }
     let detail = error.message;
     try {
       const json = await error.context.json();
@@ -127,6 +137,18 @@ export async function appelerFonction(nom, corps) {
     throw new Error(detail);
   }
   return data;
+}
+
+// Garde l'ecran allume pendant un long traitement (le telephone ne se met pas en veille,
+// ce qui couperait la connexion). Renvoie une fonction qui libere l'ecran.
+export async function garderEcranAllume() {
+  try {
+    if (!("wakeLock" in navigator)) return () => {};
+    const verrou = await navigator.wakeLock.request("screen");
+    return () => { try { verrou.release(); } catch (e) { /* rien */ } };
+  } catch (e) {
+    return () => {};
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -396,17 +418,19 @@ export async function lancerSuite(type, suite, libelle) {
   dessiner();
   const minuteur = setInterval(dessiner, 1000);
   d.addEventListener("cancel", (e) => e.preventDefault(), { once: true }); // pas de fermeture par Echap
+  const libererEcran = await garderEcranAllume();
 
   try {
     const redige = await appelerFonction("generer-contenu", { type, suite });
     etapes.redaction = "fait"; etapes.relecture = "en_cours"; dessiner();
     let verifie = true, raison = "";
     try {
-      const relu = await appelerFonction("relire-contenu", { type: redige.type, id: redige.id });
+      const relu = await appelerFonction("relire-contenu", { type: redige.type, id: redige.id }, { reessayer: true });
       verifie = !!(relu.relecture && relu.relecture.effectuee);
       if (!verifie) raison = "relecture écartée" + (relu.relecture && relu.relecture.ecartee ? " (" + relu.relecture.ecartee + ")" : "");
     } catch (e) { verifie = false; raison = e.message; }
     clearInterval(minuteur);
+    libererEcran();
     try {
       sessionStorage.setItem("gai-savoir-verifie-" + redige.id, verifie ? "1" : "0");
       sessionStorage.setItem("gai-savoir-raison-" + redige.id, raison);
@@ -415,6 +439,7 @@ export async function lancerSuite(type, suite, libelle) {
     location.hash = "#/" + redige.type + "/" + redige.id;
   } catch (e) {
     clearInterval(minuteur);
+    libererEcran();
     d.innerHTML = '<h2 class="titre-main moyen rouge">Préparation impossible</h2><p>' + echapper(e.message) + "</p>" +
       '<div class="barre-actions"><button class="bouton" data-fermer>Fermer</button></div>';
     d.querySelector("[data-fermer]").addEventListener("click", () => d.close());
