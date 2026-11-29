@@ -5,6 +5,7 @@
 import { echapper } from "../outils.js";
 import { etat, miseEnPage, ecranAttente, ecranErreur, libelleNiveau } from "../commun.js";
 import { chargerParcours, ligneElement, ligneNotion, brancherReviser } from "./parcours.js";
+import { etatRevisions, jourLocal } from "./reviser.js";
 
 let membres = [];
 let choisi = null; // id du profil affiche
@@ -25,7 +26,7 @@ export async function ecranParents() {
   if (!etat.profil.est_parent) return ecranErreur("accueil", "Accès réservé", "Cet espace est réservé aux parents.");
   ecranAttente("parents");
   const { data, error } = await etat.supabase
-    .from("profils").select("id, prenom, niveau, est_parent, est_apprenant, controles_actifs, user_id, actif")
+    .from("profils").select("*")
     .eq("famille_id", etat.profil.famille_id).eq("actif", true).order("date_creation");
   if (error) return ecranErreur("parents", "Espace parents indisponible", error.message);
 
@@ -58,9 +59,9 @@ async function afficherMembre() {
   miseEnPage("parents", titre + onglets + '<div class="attente">Chargement…</div>', { garderDefilement: true });
   brancherOnglets();
 
-  let d;
+  let d, rev = null;
   try {
-    d = await chargerParcours(m.id);
+    [d, rev] = await Promise.all([chargerParcours(m.id), etatRevisions(m.id).catch(() => null)]);
   } catch (e) {
     return ecranErreur("parents", "Données indisponibles", e.message);
   }
@@ -119,6 +120,8 @@ async function afficherMembre() {
         "</section>"
       : "") +
 
+    blocRevisions(m, rev) +
+
     '<section class="bloc-parcours"><h2>Contrôles</h2>' +
     (controles.length ? '<div class="liste-elements">' + controles.slice(0, 15).map(ligneElement).join("") + "</div>"
       : '<p class="aide">Aucun contrôle pour l\'instant.</p>') + "</section>" +
@@ -138,4 +141,34 @@ function brancherOnglets() {
     choisi = b.dataset.membre;
     afficherMembre();
   }));
+}
+
+// Suivi des revisions (cartes) : 7 derniers jours, serie, reussite
+function blocRevisions(m, rev) {
+  if (!rev) return "";
+  if (m.revisions_actives === false) {
+    return '<section class="bloc-parcours"><h2>Révisions</h2><p class="aide">' + echapper(m.prenom) +
+      " a désactivé ses révisions.</p></section>";
+  }
+  const parJour = {};
+  for (const sce of rev.seances) {
+    const x = parJour[sce.jour] ?? (parJour[sce.jour] = { cartes: 0, sues: 0 });
+    x.cartes += sce.nb_cartes; x.sues += sce.nb_sues;
+  }
+  let cartes = 0, sues = 0, jours = "";
+  for (let i = -6; i <= 0; i++) {
+    const j = jourLocal(i);
+    const x = parJour[j];
+    if (x) { cartes += x.cartes; sues += x.sues; }
+    const nom = new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
+    jours += '<div class="jour-revision' + (x ? " fait" : "") + (i === 0 ? " aujourdhui" : "") + '" title="' +
+      (x ? x.sues + " / " + x.cartes + " cartes" : "aucune séance") + '"><span class="pastille-jour">' + (x ? x.cartes : "") + "</span>" +
+      "<small>" + nom + "</small></div>";
+  }
+  const taux = cartes ? Math.round((sues / cartes) * 100) + " %" : "–";
+  return '<section class="bloc-parcours"><h2>Révisions</h2>' +
+    '<div class="semaine-revision">' + jours + "</div>" +
+    '<p class="aide">Série : <b>' + rev.serie + " jour" + (rev.serie > 1 ? "s" : "") + "</b> · réussite sur 7 jours : <b>" + taux +
+    "</b> · cartes à réviser aujourd'hui : <b>" + rev.dues + "</b>" +
+    " · objectif : " + (m.cartes_par_jour ?? 10) + " cartes par jour" + (m.culture_generale ? " · culture générale activée" : "") + "</p></section>";
 }

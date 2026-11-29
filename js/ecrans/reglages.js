@@ -16,7 +16,7 @@ async function charger() {
   const sb = etat.supabase;
   const famille = etat.profil.famille_id;
   const [rp, rf, ra, re, rs] = await Promise.all([
-    sb.from("profils").select("id, prenom, niveau, est_parent, est_apprenant, controles_actifs, email, user_id, actif")
+    sb.from("profils").select("*")
       .eq("famille_id", famille).order("date_creation"),
     sb.from("fournisseurs_ia").select("id, fournisseur, ordre_priorite, actif").eq("famille_id", famille).order("ordre_priorite"),
     sb.from("auteurs_reference").select("id, nom, actif").eq("famille_id", famille).order("nom"),
@@ -69,7 +69,19 @@ function dessiner(garderDefilement = false) {
       NIVEAUX.map((n) => '<option value="' + n + '"' + (p.niveau === n ? " selected" : "") + ">" + (n === "adulte" ? "Adulte" : n) + "</option>").join("") +
       "</select>" +
       interrupteur('data-controles="' + p.id + '"', p.controles_actifs, "Contrôles") +
-      "</div></div>").join("") +
+      "</div>" +
+      (p.est_apprenant
+        ? '<div class="commandes revisions-membre">' +
+          interrupteur('data-revisions="' + p.id + '"', p.revisions_actives !== false, "Révisions") +
+          (p.revisions_actives !== false
+            ? '<select class="saisie petit" data-cartes-jour="' + p.id + '" aria-label="Cartes par jour pour ' + echapper(p.prenom) + '">' +
+              [5, 10, 15, 20, 30].map((n) => '<option value="' + n + '"' + (Number(p.cartes_par_jour ?? 10) === n ? " selected" : "") + ">" +
+                n + " cartes / jour</option>").join("") + "</select>" +
+              interrupteur('data-culture="' + p.id + '"', !!p.culture_generale, "Culture générale")
+            : "") +
+          "</div>"
+        : "") +
+      "</div>").join("") +
     "</section>";
 
   const ia =
@@ -152,6 +164,23 @@ function brancher() {
     }
     dessiner(true);
   }));
+
+  // Programme de revision, par membre
+  const majMembre = async (id, valeurs, message) => {
+    const p = donnees.profils.find((x) => x.id === id);
+    if (await maj("profils", id, valeurs)) {
+      Object.assign(p, valeurs);
+      if (id === etat.profil.id) Object.assign(etat.profil, valeurs);
+      informer(message(p));
+    }
+    dessiner(true);
+  };
+  tous("[data-revisions]", (c) => c.addEventListener("change", () =>
+    majMembre(c.dataset.revisions, { revisions_actives: c.checked }, (p) => "Révisions " + (c.checked ? "activées" : "désactivées") + " pour " + p.prenom + ".")));
+  tous("[data-cartes-jour]", (sel) => sel.addEventListener("change", () =>
+    majMembre(sel.dataset.cartesJour, { cartes_par_jour: Number(sel.value) }, (p) => p.prenom + " : " + sel.value + " cartes par jour.")));
+  tous("[data-culture]", (c) => c.addEventListener("change", () =>
+    majMembre(c.dataset.culture, { culture_generale: c.checked }, (p) => "Culture générale " + (c.checked ? "activée" : "désactivée") + " pour " + p.prenom + ".")));
 
   tous("[data-ia]", (c) => c.addEventListener("change", async () => {
     const x = donnees.ia.find((i) => i.id === c.dataset.ia);

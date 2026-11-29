@@ -730,6 +730,14 @@ dialog.camera.eclair video { opacity: 0.3; }
 .score-seance { font-size: 20px; margin: 0; }
 .serie { font-family: var(--titre); font-size: 28px; color: var(--rouge-fonce); margin: 0; }
 
+
+.revisions-membre { flex-basis: 100%; padding-top: 4px; }
+.semaine-revision { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
+.jour-revision { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--texte-doux); }
+.pastille-jour { width: 36px; height: 36px; border-radius: 50%; border: 2px dashed var(--bordure); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; background: #FFFFFF; }
+.jour-revision.fait .pastille-jour { border: 2px solid var(--vert); background: #F0FDF4; color: var(--vert); }
+.jour-revision.aujourdhui small { font-weight: 800; color: var(--encre); }
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {
