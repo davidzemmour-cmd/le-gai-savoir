@@ -227,7 +227,23 @@ async function ecranAccueil() {
     '<div id="zoneAccueil" class="accueil-suite"></div>' +
     '<div class="barre-actions ne-pas-imprimer">' +
     '<a class="bouton" href="#/nouveau-mot-de-passe">Changer mon mot de passe</a>' +
+    '<button class="bouton" id="btnRevisionsOnOff">' +
+    (p.revisions_actives === false ? "Activer les révisions" : "Désactiver les révisions") + "</button>" +
     '<button class="bouton rouge" data-action="deconnexion">' + icone("sortie", 20) + "Se déconnecter</button></div>");
+
+  document.getElementById("btnRevisionsOnOff").addEventListener("click", async () => {
+    const activer = etat.profil.revisions_actives === false;
+    if (!activer && !confirm("Désactiver les révisions ? Plus aucune carte ne sera créée ni proposée. " +
+      "Vos cartes sont conservées : vous pourrez réactiver les révisions à tout moment.")) return;
+    const { error } = await etat.supabase.rpc("definir_revisions", { p_actives: activer });
+    if (error) {
+      alert(/function|does not exist|schema cache/i.test(error.message)
+        ? "Cette option n'est pas encore installée : exécutez le script 14 dans Supabase." : error.message);
+      return;
+    }
+    etat.profil.revisions_actives = activer;
+    ecranAccueil();
+  });
 
   const zone = document.getElementById("zoneAccueil");
   try {
@@ -239,8 +255,8 @@ async function ecranAccueil() {
     const enCours = d.elements.filter((e) => e.type === "controle" && e.statut !== "termine").slice(0, 2);
     const recents = d.elements.filter((e) => !enCours.includes(e)).slice(0, 4);
     let html = "";
-    // Revisions du jour (programme de revision)
-    if (rev) {
+    // Revisions du jour (programme de revision), sauf si le membre les a desactivees
+    if (rev && etat.profil.revisions_actives !== false) {
       const aFaire = Math.min(rev.dues, Number(etat.profil.cartes_par_jour ?? 10));
       html += '<section class="encart-revision' + (aFaire ? "" : " calme") + '">' +
         '<div class="texte"><span class="titre">' +

@@ -239,7 +239,7 @@ function boutonsSuite(c) {
 
 // Les questions ratees deviennent des cartes de revision (script 13), une seule fois
 function cartesDuControle(c) {
-  if (c.profil_id !== etat.profil.id) return;
+  if (c.profil_id !== etat.profil.id || etat.profil.revisions_actives === false) return;
   etat.supabase.rpc("cartes_depuis_controle", { p_controle: c.id }).then(() => {}, () => {});
 }
 

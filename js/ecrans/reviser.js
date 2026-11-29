@@ -35,6 +35,7 @@ export async function etatRevisions(profilId = etat.profil.id) {
 
 // Cartes d'une lecon ou d'une fiche, creees une seule fois, en arriere-plan
 export function creerCartesEnFond(type, id) {
+  if (etat.profil.revisions_actives === false) return;
   const cle = "gai-savoir-cartes-" + id;
   try { if (localStorage.getItem(cle)) return; } catch (e) { /* rien */ }
   appelerFonction("creer-cartes", { source_type: type, source_id: id })
@@ -48,6 +49,17 @@ export function creerCartesEnFond(type, id) {
 
 export async function ecranReviser() {
   const p = etat.profil;
+  if (p.revisions_actives === false) {
+    miseEnPage("accueil", entete("Réviser") +
+      '<section class="carte-revision fin"><h2 class="titre-main moyen">Révisions désactivées</h2>' +
+      "<p>Vous avez désactivé les cartes de révision. Vos cartes sont conservées.</p>" +
+      '<button class="bouton plein" id="btnReactiver">Réactiver les révisions</button></section>');
+    document.getElementById("btnReactiver").addEventListener("click", async () => {
+      const { error } = await etat.supabase.rpc("definir_revisions", { p_actives: true });
+      if (!error) { p.revisions_actives = true; ecranReviser(); }
+    });
+    return;
+  }
   miseEnPage("accueil", entete("Réviser") + '<div class="attente">Préparation de vos cartes…</div>');
 
   // Culture generale du jour (5 nouvelles cartes, une fois par jour)
