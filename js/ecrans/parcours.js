@@ -43,8 +43,8 @@ export async function chargerParcours(profilId = etat.profil.id) {
   // Seule la version la plus recente d'une lecon ou d'une fiche est listee (script 12)
   const dernieres = async (table) => {
     let r = await sb.from(table).select("id, matiere_id, theme, date_creation, version").eq("profil_id", id).eq("actif", true)
-      .is("version_suivante", null).order("date_creation", { ascending: false }).limit(200);
-    if (r.error && /version/i.test(r.error.message)) {
+      .is("version_suivante", null).eq("en_attente_envoi", false).order("date_creation", { ascending: false }).limit(200);
+    if (r.error && /version|en_attente/i.test(r.error.message)) {
       r = await sb.from(table).select("id, matiere_id, theme, date_creation").eq("profil_id", id).eq("actif", true)
         .order("date_creation", { ascending: false }).limit(200);
     }
@@ -53,8 +53,16 @@ export async function chargerParcours(profilId = etat.profil.id) {
   const [rl, rf, rc, rb] = await Promise.all([
     dernieres("lecons"),
     dernieres("fiches"),
-    sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin").eq("profil_id", id)
-      .order("date_debut", { ascending: false }).limit(200),
+    (async () => {
+      // Les controles prepares par un parent et pas encore envoyes sont caches (script 15)
+      let r = await sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin").eq("profil_id", id)
+        .eq("en_attente_envoi", false).order("date_debut", { ascending: false }).limit(200);
+      if (r.error && /en_attente_envoi/i.test(r.error.message)) {
+        r = await sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin").eq("profil_id", id)
+          .order("date_debut", { ascending: false }).limit(200);
+      }
+      return r;
+    })(),
     sb.rpc("bilan_notions", { p_profil: id }),
   ]);
   for (const r of [rl, rf, rc]) if (r.error) throw r.error;

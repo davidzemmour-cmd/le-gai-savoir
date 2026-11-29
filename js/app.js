@@ -249,12 +249,17 @@ async function ecranAccueil() {
   try {
     const parcours = await import("./ecrans/parcours.js");
     const reviser = await import("./ecrans/reviser.js");
-    const [d, rev] = await Promise.all([parcours.chargerParcours(), reviser.etatRevisions().catch(() => null)]);
+    const proposer = await import("./ecrans/proposer.js");
+    const [d, rev, propositions] = await Promise.all([
+      parcours.chargerParcours(),
+      reviser.etatRevisions().catch(() => null),
+      proposer.encartPropositions().catch(() => ""),
+    ]);
     if (!document.body.contains(zone)) return; // l'utilisateur a change d'ecran entre-temps
 
     const enCours = d.elements.filter((e) => e.type === "controle" && e.statut !== "termine").slice(0, 2);
     const recents = d.elements.filter((e) => !enCours.includes(e)).slice(0, 4);
-    let html = "";
+    let html = propositions;
     // Revisions du jour (programme de revision), sauf si le membre les a desactivees
     if (rev && etat.profil.revisions_actives !== false) {
       const aFaire = Math.min(rev.dues, Number(etat.profil.cartes_par_jour ?? 10));

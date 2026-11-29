@@ -7,6 +7,7 @@ import {
   etat, miseEnPage, entete, figure, libelleMatiere, libelleNiveau, dateCourte,
   appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume,
 } from "../commun.js";
+import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
 
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
 const corrigesRecus = {};
@@ -115,6 +116,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
 
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
+  gererTravailPropose("controle", c);
   if (lectureSeule) {
     document.querySelectorAll("#formCopie input, #formCopie textarea").forEach((el) => { el.disabled = true; });
     return;
@@ -234,6 +236,7 @@ function boutonsSuite(c) {
   return '<div class="barre-actions ne-pas-imprimer suites">' +
     '<button class="bouton rouge-plein" data-suite="nouveau">Un autre contrôle sur ce thème</button>' +
     (Number(c.note_sur_20) < 20 ? '<button class="bouton rouge" data-suite="erreurs">Un contrôle sur mes erreurs</button>' : "") +
+    (etat.profil.est_parent ? '<button class="bouton ocre" data-action="proposer">Proposer à un enfant</button>' : "") +
     "</div>";
 }
 
@@ -245,6 +248,9 @@ function cartesDuControle(c) {
 
 function brancherSuitesControle(c) {
   cartesDuControle(c);
+  gererTravailPropose("controle", { ...c, statut: "termine" });
+  document.querySelector('[data-action="proposer"]')?.addEventListener("click", () =>
+    ouvrirProposer({ type: "controle", matiereId: c.matiere_id, theme: c.theme, source: { type: "controle", id: c.id, niveau: c.niveau } }));
   document.querySelectorAll("[data-suite]").forEach((b) => b.addEventListener("click", () =>
     lancerSuite("controle", { de_type: "controle", de_id: c.id, mode: b.dataset.suite },
       b.dataset.suite === "erreurs" ? "Contrôle sur vos erreurs" : "Nouveau contrôle sur « " + c.theme + " »")));

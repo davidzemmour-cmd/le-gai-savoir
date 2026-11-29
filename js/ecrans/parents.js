@@ -6,6 +6,7 @@ import { echapper } from "../outils.js";
 import { etat, miseEnPage, ecranAttente, ecranErreur, libelleNiveau } from "../commun.js";
 import { chargerParcours, ligneElement, ligneNotion, brancherReviser } from "./parcours.js";
 import { etatRevisions, jourLocal } from "./reviser.js";
+import { blocTravauxProposes, ouvrirProposer } from "./proposer.js";
 
 let membres = [];
 let choisi = null; // id du profil affiche
@@ -59,9 +60,13 @@ async function afficherMembre() {
   miseEnPage("parents", titre + onglets + '<div class="attente">Chargement…</div>', { garderDefilement: true });
   brancherOnglets();
 
-  let d, rev = null;
+  let d, rev = null, propositions = "";
   try {
-    [d, rev] = await Promise.all([chargerParcours(m.id), etatRevisions(m.id).catch(() => null)]);
+    [d, rev, propositions] = await Promise.all([
+      chargerParcours(m.id),
+      etatRevisions(m.id).catch(() => null),
+      m.id === etat.profil.id ? Promise.resolve("") : blocTravauxProposes(m).catch(() => ""),
+    ]);
   } catch (e) {
     return ecranErreur("parents", "Données indisponibles", e.message);
   }
@@ -120,6 +125,7 @@ async function afficherMembre() {
         "</section>"
       : "") +
 
+    propositions +
     blocRevisions(m, rev) +
 
     '<section class="bloc-parcours"><h2>Contrôles</h2>' +
@@ -133,6 +139,7 @@ async function afficherMembre() {
   miseEnPage("parents", html, { garderDefilement: true });
   brancherOnglets();
   brancherReviser(estMoi ? undefined : m.niveau);
+  document.querySelectorAll("[data-proposer]").forEach((b) => b.addEventListener("click", () => ouvrirProposer({ enfantId: b.dataset.proposer })));
 }
 
 function brancherOnglets() {

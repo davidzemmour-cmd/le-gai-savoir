@@ -8,6 +8,7 @@ import {
   dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume,
 } from "../commun.js";
 import { creerCartesEnFond } from "./reviser.js";
+import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
 
 function avertissementVerification(id) {
   let verifie = "1", raison = "";
@@ -32,6 +33,11 @@ function bandeauVersion(type, ligne) {
     html += '<a href="#/' + type + "/" + ligne.version_precedente + '">Voir la version ' + (ligne.version - 1) + "</a>";
   }
   return html + "</div>";
+}
+
+function brancherProposer(type, ligne, theme) {
+  document.querySelector('[data-action="proposer"]')?.addEventListener("click", () =>
+    ouvrirProposer({ type, matiereId: ligne.matiere_id, theme, source: { type, id: ligne.id, niveau: ligne.niveau } }));
 }
 
 function brancherSuites(type, ligne, titre) {
@@ -95,6 +101,7 @@ function barreActions(proprietaire, ligne) {
       : "") +
     '<div class="barre-actions ne-pas-imprimer">' +
     (moi ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
+    (moi && etat.profil.est_parent ? '<button class="bouton ocre" data-action="proposer">Proposer à un enfant</button>' : "") +
     '<button class="bouton" data-action="imprimer">' +
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Imprimer</button>' +
@@ -142,6 +149,8 @@ export async function ecranLecon(id) {
   brancherBoutonMessage({ type: "lecon", id: l.id, titre }, l.profil_id);
   brancherVerification("lecon", l.id, () => ecranLecon(l.id));
   brancherSuites("lecon", l, titre);
+  brancherProposer("lecon", l, titre);
+  gererTravailPropose("lecon", l);
   if (l.profil_id === etat.profil.id && !l.version_suivante) creerCartesEnFond("lecon", l.id);
 }
 
@@ -226,5 +235,7 @@ export async function ecranFiche(id) {
   brancherBoutonMessage({ type: "fiche", id: f.id, titre: c.titre || f.theme }, f.profil_id);
   brancherVerification("fiche", f.id, () => ecranFiche(f.id));
   brancherSuites("fiche", f, c.titre || f.theme);
+  brancherProposer("fiche", f, f.theme);
+  gererTravailPropose("fiche", f);
   if (f.profil_id === etat.profil.id && !f.version_suivante) creerCartesEnFond("fiche", f.id);
 }

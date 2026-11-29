@@ -738,6 +738,22 @@ dialog.camera.eclair video { opacity: 0.3; }
 .jour-revision.fait .pastille-jour { border: 2px solid var(--vert); background: #F0FDF4; color: var(--vert); }
 .jour-revision.aujourdhui small { font-weight: 800; color: var(--encre); }
 
+
+/* ---------- Travaux proposes ---------- */
+
+.formulaire-proposer { display: flex; flex-direction: column; gap: 6px; }
+.formulaire-proposer .choix-type label { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.formulaire-proposer .choix-type input { accent-color: var(--encre); }
+.formulaire-proposer .choix-type label:has(input:checked) { border-color: var(--encre); background: var(--encre-claire); color: var(--encre); }
+.bandeau-proposition { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--ocre-clair); border: 2px solid var(--ocre); border-radius: 12px; padding: 12px 14px; max-width: 820px; }
+.element.propose { border-left-color: var(--ocre); background: #FFFBEB; }
+.mot-parent { font-family: var(--titre); font-size: 20px; color: var(--ocre-fonce); line-height: 1.1; }
+.en-retard { color: var(--rouge-fonce); font-weight: 800; }
+.etat-travail { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 10px; background: var(--encre-claire); color: var(--encre); flex-shrink: 0; }
+.etat-travail.attente { background: var(--ocre-clair); color: var(--ocre-fonce); }
+.etat-travail.fait { background: #DCFCE7; color: var(--vert); }
+.etat-travail.retard { background: var(--rouge-clair); color: var(--rouge-fonce); }
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {
