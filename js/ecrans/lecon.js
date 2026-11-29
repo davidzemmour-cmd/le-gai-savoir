@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, markdown, figure, blocSources, libelleMatiere, libelleNiveau,
-  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume, mentionRelecture,
+  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume, mentionRelecture, estVerifie,
 } from "../commun.js";
 import { creerCartesEnFond } from "./reviser.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
@@ -101,7 +101,9 @@ function barreActions(proprietaire, ligne) {
       : "") +
     '<div class="barre-actions ne-pas-imprimer">' +
     // Un parent peut aussi faire verifier le travail d'un enfant (ex. travail prepare pour lui)
-    (moi || etat.profil.est_parent ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
+    // Une seule verification par contenu : le bouton disparait une fois le contenu verifie
+    ((moi || etat.profil.est_parent) && !(ligne && estVerifie(ligne))
+      ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
     (moi && etat.profil.est_parent ? '<button class="bouton ocre" data-action="proposer">Proposer à un enfant</button>' : "") +
     '<button class="bouton" data-action="imprimer">' +
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +

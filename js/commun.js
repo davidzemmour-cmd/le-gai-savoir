@@ -493,6 +493,13 @@ function nomIA(texte) {
   return { claude: "Claude", gemini: "Gemini", groq: "Groq", openrouter: "OpenRouter" }[nom] || nom || "une seconde IA";
 }
 
+// Vrai si le contenu a deja ete verifie (une seule verification par contenu)
+export function estVerifie(ligne) {
+  if (ligne.relu === true) return true;
+  if (ligne.relu === false) return false;
+  try { return sessionStorage.getItem("gai-savoir-verifie-" + ligne.id) === "1"; } catch (e) { return false; }
+}
+
 export function mentionRelecture(ligne, avecConseil = true) {
   let relu = ligne.relu;
   let raison = ligne.relecture_raison || "";
