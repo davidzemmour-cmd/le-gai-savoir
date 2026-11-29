@@ -3,6 +3,7 @@
 // =====================================================================
 
 import { echapper } from "../outils.js";
+import { prendrePhotos } from "../camera.js";
 import { etat, miseEnPage, chargerMatieres, appelerFonction, ecranAttente, ecranErreur, preparerFichier } from "../commun.js";
 
 let documents = [];
@@ -63,8 +64,8 @@ function dessiner(garderDefilement = false, message = "") {
     matieres.map((m) => '<option value="' + m.id + '"' + (filtreMatiere === m.id ? " selected" : "") + ">" + echapper(m.libelle) + "</option>").join("") +
     "</select>" +
     '<div class="boutons-cours">' +
-    '<label class="bouton ocre">' + iconePhoto() + "Photo" +
-    '<input type="file" id="filPhoto" accept="image/*" capture="environment" hidden></label>' +
+    '<button type="button" class="bouton ocre" id="btnPhoto">' + iconePhoto() + "Photo</button>" +
+    '<input type="file" id="filPhoto" accept="image/*" capture="environment" hidden>' +
     '<label class="bouton ocre">' + iconeFichier() + "Fichier" +
     '<input type="file" id="filFichier" accept="image/*,application/pdf" hidden></label>' +
     "</div>" +
@@ -149,6 +150,12 @@ function brancher() {
 
   document.getElementById("cmbFiltre")?.addEventListener("change", (e) => { filtreMatiere = e.target.value; dessiner(true); });
   document.getElementById("filPhoto").addEventListener("change", (e) => ajouter(e.target.files[0]));
+  // Appareil photo integre (l'application n'est pas quittee) ; a defaut, celui du telephone
+  document.getElementById("btnPhoto").addEventListener("click", async () => {
+    const photos = await prendrePhotos();
+    if (photos === null) return document.getElementById("filPhoto").click();
+    for (const f of photos) await ajouter(f);
+  });
   document.getElementById("filFichier").addEventListener("change", (e) => ajouter(e.target.files[0]));
 
   tous("[data-supprimer]", (b) => b.addEventListener("click", () => supprimer(b.dataset.supprimer)));

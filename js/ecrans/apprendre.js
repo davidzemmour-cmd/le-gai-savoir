@@ -4,6 +4,7 @@
 // =====================================================================
 
 import { echapper } from "../outils.js";
+import { prendrePhotos } from "../camera.js";
 import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier } from "../commun.js";
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
@@ -17,6 +18,16 @@ const TYPES = {
 
 // Choix en cours (gardes si l'on revient sur l'ecran pendant la session)
 const choix = { type: "lecon", matiere: null, toutesMatieres: false, theme: "", niveau: null, documents: new Set(), mode: "documents_et_recherche" };
+
+// Les choix survivent a un rechargement de la page (ex. telephone qui recharge l'appli)
+const CLE_CHOIX = "gai-savoir-demande";
+try {
+  const g = JSON.parse(sessionStorage.getItem(CLE_CHOIX) || "null");
+  if (g) Object.assign(choix, g, { documents: new Set(g.documents ?? []) });
+} catch (e) { /* rien */ }
+function memoriserChoix() {
+  try { sessionStorage.setItem(CLE_CHOIX, JSON.stringify({ ...choix, documents: [...choix.documents] })); } catch (e) { /* rien */ }
+}
 let documents = [];
 let enCours = false;
 
@@ -108,8 +119,8 @@ function dessiner(matieres) {
     // 4. Cours joints
     '<section class="bloc cours-joints"><div class="question">4. Joindre mon cours <span class="facultatif">(facultatif)</span></div>' +
     '<div class="boutons-cours">' +
-    '<label class="bouton ocre">' + iconePhoto() + "Photo" +
-    '<input type="file" id="filPhoto" accept="image/*" capture="environment" hidden></label>' +
+    '<button type="button" class="bouton ocre" id="btnPhoto">' + iconePhoto() + "Photo</button>" +
+    '<input type="file" id="filPhoto" accept="image/*" capture="environment" hidden>' +
     '<label class="bouton ocre">' + iconeFichier() + "Fichier" +
     '<input type="file" id="filFichier" accept="image/*,application/pdf" hidden></label>' +
     "</div>" +
@@ -128,6 +139,7 @@ function dessiner(matieres) {
     '<section id="secProgression" class="progression" hidden></section>';
 
   miseEnPage("apprendre", html);
+  memoriserChoix();
   brancher(matieres);
 }
 
@@ -163,7 +175,8 @@ function iconeFichier() {
 
 function brancher(matieres) {
   const $ = (id) => document.getElementById(id);
-  const garderTheme = () => { choix.theme = $("txtTheme").value; };
+  const garderTheme = () => { choix.theme = $("txtTheme").value; memoriserChoix(); };
+  $("txtTheme").addEventListener("input", garderTheme);
 
   document.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => {
     garderTheme(); choix.type = b.dataset.type; dessiner(matieres);
@@ -178,6 +191,13 @@ function brancher(matieres) {
   brancherDocuments(matieres);
 
   $("filPhoto").addEventListener("change", (e) => envoyerDocument(e.target.files[0], matieres));
+  // Appareil photo integre (l'application n'est pas quittee) ; a defaut, celui du telephone
+  $("btnPhoto").addEventListener("click", async () => {
+    garderTheme();
+    const photos = await prendrePhotos();
+    if (photos === null) return $("filPhoto").click();
+    for (const f of photos) await envoyerDocument(f, matieres);
+  });
   $("filFichier").addEventListener("change", (e) => envoyerDocument(e.target.files[0], matieres));
 
   $("formDemande").addEventListener("submit", (e) => { e.preventDefault(); garderTheme(); preparer(matieres); });
@@ -186,6 +206,7 @@ function brancher(matieres) {
 function brancherDocuments(matieres) {
   document.querySelectorAll("[data-doc]").forEach((c) => c.addEventListener("change", () => {
     if (c.checked) choix.documents.add(c.dataset.doc); else choix.documents.delete(c.dataset.doc);
+    memoriserChoix();
     document.getElementById("grpMode").hidden = choix.documents.size === 0;
   }));
   document.querySelectorAll("[data-supprimer]").forEach((b) => b.addEventListener("click", () =>

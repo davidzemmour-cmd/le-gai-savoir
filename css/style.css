@@ -677,6 +677,24 @@ button, input, select, textarea { font: inherit; }
 .choix-enrichir input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--encre); flex-shrink: 0; }
 .choix-enrichir > label:has(input:checked) { border-color: var(--encre); background: var(--encre-claire); }
 
+
+/* ---------- Appareil photo integre ---------- */
+
+dialog.camera { width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; margin: 0; padding: 0; border: none; background: #000000; color: #FFFFFF; }
+dialog.camera::backdrop { background: #000000; }
+dialog.camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000000; }
+dialog.camera.eclair video { opacity: 0.3; }
+.camera-haut { position: absolute; top: 0; left: 0; right: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: linear-gradient(rgba(0,0,0,0.7), transparent); text-align: center; font-weight: 700; font-size: 15px; }
+.camera-vignettes { position: absolute; left: 12px; right: 12px; bottom: calc(118px + env(safe-area-inset-bottom)); display: flex; gap: 6px; overflow-x: auto; }
+.camera-vignettes img { width: 48px; height: 64px; object-fit: cover; border: 2px solid #FFFFFF; border-radius: 4px; flex-shrink: 0; }
+.camera-bas { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; background: linear-gradient(transparent, rgba(0,0,0,0.8)); }
+.camera-bouton { min-width: 96px; min-height: 48px; border-radius: 999px; border: 2px solid #FFFFFF; background: rgba(0,0,0,0.4); color: #FFFFFF; font: 800 15px var(--corps); padding: 0 14px; cursor: pointer; }
+.camera-bouton.terminer:not(:disabled) { background: #FFFFFF; color: var(--encre); }
+.camera-bouton:disabled { opacity: 0.4; }
+.camera-declencheur { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #FFFFFF; background: transparent; padding: 5px; cursor: pointer; }
+.camera-declencheur span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #FFFFFF; }
+.camera-declencheur:active span { transform: scale(0.9); }
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {
