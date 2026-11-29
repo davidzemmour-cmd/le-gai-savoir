@@ -2,7 +2,7 @@
 // Le Gai Savoir - etat partage et mise en page commune aux ecrans
 // =====================================================================
 
-import { echapper, icone } from "./outils.js";
+import { echapper, icone, nettoyerLatex } from "./outils.js";
 import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/+esm";
 import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/+esm";
 
@@ -157,7 +157,7 @@ export async function garderEcranAllume() {
 
 // Markdown -> HTML nettoye (les IA ne peuvent pas injecter de script)
 export function markdown(texte) {
-  return DOMPurify.sanitize(marked.parse(String(texte ?? ""), { breaks: false, gfm: true }));
+  return DOMPurify.sanitize(marked.parse(nettoyerLatex(texte), { breaks: false, gfm: true }));
 }
 
 export function figure(ill) {

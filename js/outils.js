@@ -2,9 +2,19 @@
 // Le Gai Savoir - petits outils communs
 // =====================================================================
 
+// Restes de notation LaTeX laisses par les IA ("$\rightarrow$", parfois abime en "$<retour>ightarrow$")
+const SYMBOLES = { rightarrow: "→", to: "→", Rightarrow: "⇒", leftarrow: "←", Leftarrow: "⇐", times: "×",
+  leq: "≤", geq: "≥", neq: "≠", approx: "≈", infty: "∞", degree: "°", cdot: "·", div: "÷" };
+export function nettoyerLatex(texte) {
+  return String(texte ?? "")
+    .replace(/\$\s*(?:\\|\r)?(r?ightarrow|Rightarrow|leftarrow|Leftarrow|to|times|leq|geq|neq|approx|infty|degree|cdot|div)\s*\$/g,
+      (_, nom) => SYMBOLES[nom === "ightarrow" ? "rightarrow" : nom] ?? "")
+    .replace(/(?:\\|\r)(?:r?ightarrow)\b/g, "→");
+}
+
 // Protege un texte avant de l'inserer dans le HTML
 export function echapper(texte) {
-  return String(texte ?? "")
+  return nettoyerLatex(texte)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
