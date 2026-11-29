@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, markdown, figure, blocSources, libelleMatiere, libelleNiveau,
-  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction,
+  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite,
 } from "../commun.js";
 
 function avertissementVerification(id) {
@@ -19,6 +19,24 @@ function avertissementVerification(id) {
       "ce contenu n'a pas été relu." + (raison ? '<br><small>Raison : ' + echapper(raison) + "</small>" : "") +
       "<br>Utilisez le bouton « Faire vérifier » en bas de la page pour réessayer.</div>"
     : "";
+}
+
+// Bandeau des versions : numero, lien vers la precedente ou vers la plus recente
+function bandeauVersion(type, ligne) {
+  if (!ligne.version || (ligne.version === 1 && !ligne.version_suivante)) return "";
+  let html = '<div class="bandeau-version ne-pas-imprimer"><span class="puce-version">Version ' + ligne.version + "</span>";
+  if (ligne.version_suivante) {
+    html += '<span>Une version plus récente existe.</span><a href="#/' + type + "/" + ligne.version_suivante + '">Voir la plus récente</a>';
+  } else if (ligne.version_precedente) {
+    html += '<a href="#/' + type + "/" + ligne.version_precedente + '">Voir la version ' + (ligne.version - 1) + "</a>";
+  }
+  return html + "</div>";
+}
+
+function brancherSuites(type, ligne, titre) {
+  document.querySelector('[data-action="enrichir"]')?.addEventListener("click", () => ouvrirEnrichir(type, ligne.id));
+  document.querySelector('[data-action="controle-theme"]')?.addEventListener("click", () =>
+    lancerSuite("controle", { de_type: type, de_id: ligne.id, mode: "nouveau" }, "Contrôle sur « " + titre + " »"));
 }
 
 // Relance de la verification (relecture) d'une lecon ou d'une fiche
@@ -62,10 +80,18 @@ function brancherVerification(type, id, reafficher) {
   });
 }
 
-function barreActions(proprietaire) {
+function barreActions(proprietaire, ligne) {
+  const moi = proprietaire === etat.profil.id;
+  const derniere = !ligne || !ligne.version_suivante;
   return '<div class="message info" id="msgVerification" hidden></div>' +
+    (moi && derniere
+      ? '<div class="barre-actions ne-pas-imprimer suites">' +
+        '<button class="bouton plein" data-action="enrichir">Enrichir</button>' +
+        (etat.profil.controles_actifs ? '<button class="bouton rouge" data-action="controle-theme">Un contrôle sur ce thème</button>' : "") +
+        "</div>"
+      : "") +
     '<div class="barre-actions ne-pas-imprimer">' +
-    (proprietaire === etat.profil.id ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
+    (moi ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
     '<button class="bouton" data-action="imprimer">' +
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Imprimer</button>' +
@@ -84,7 +110,7 @@ function brancherImpression() {
 export async function ecranLecon(id) {
   ecranAttente("apprendre");
   const { data: l, error } = await etat.supabase
-    .from("lecons").select("id, profil_id, matiere_id, theme, niveau, contenu, sources, illustrations, date_creation")
+    .from("lecons").select("*")
     .eq("id", id).maybeSingle();
   if (error || !l) return ecranErreur("apprendre", "Leçon introuvable", error ? error.message : "Cette leçon n'existe pas ou ne vous est pas accessible.");
 
@@ -102,15 +128,17 @@ export async function ecranLecon(id) {
     '<article class="document-imprimable lecon">' +
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(l.niveau)) + " · " + dateCourte(l.date_creation) + "</div>" +
     '<h1 class="titre-main grand">' + echapper(titre) + "</h1>" +
+    bandeauVersion("lecon", l) +
     avertissementVerification(l.id) +
     (illustrations.length ? '<div class="illustrations">' + illustrations.map(figure).join("") + "</div>" : "") +
     '<div class="texte-cours">' + markdown(contenu) + "</div>" +
     blocSources(l.sources) +
     "</article>" +
-    barreActions(l.profil_id));
+    barreActions(l.profil_id, l));
   brancherImpression();
   brancherBoutonMessage({ type: "lecon", id: l.id, titre }, l.profil_id);
   brancherVerification("lecon", l.id, () => ecranLecon(l.id));
+  brancherSuites("lecon", l, titre);
 }
 
 // ---------------------------------------------------------------------
@@ -122,7 +150,7 @@ const liste = (x) => (Array.isArray(x) ? x.filter((e) => e !== null && e !== und
 export async function ecranFiche(id) {
   ecranAttente("apprendre");
   const { data: f, error } = await etat.supabase
-    .from("fiches").select("id, profil_id, matiere_id, theme, niveau, contenu, sources, illustrations, date_creation")
+    .from("fiches").select("*")
     .eq("id", id).maybeSingle();
   if (error || !f) return ecranErreur("apprendre", "Fiche introuvable", error ? error.message : "Cette fiche n'existe pas ou ne vous est pas accessible.");
 
@@ -183,13 +211,15 @@ export async function ecranFiche(id) {
     '<article class="document-imprimable fiche">' +
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(f.niveau)) + " · " + dateCourte(f.date_creation) + "</div>" +
     '<h1 class="titre-main grand">' + echapper(c.titre || f.theme) + "</h1>" +
+    bandeauVersion("fiche", f) +
     avertissementVerification(f.id) +
     (illustrations.length ? '<div class="illustrations">' + illustrations.map(figure).join("") + "</div>" : "") +
     corps +
     blocSources(sources) +
     "</article>" +
-    barreActions(f.profil_id));
+    barreActions(f.profil_id, f));
   brancherImpression();
   brancherBoutonMessage({ type: "fiche", id: f.id, titre: c.titre || f.theme }, f.profil_id);
   brancherVerification("fiche", f.id, () => ecranFiche(f.id));
+  brancherSuites("fiche", f, c.titre || f.theme);
 }

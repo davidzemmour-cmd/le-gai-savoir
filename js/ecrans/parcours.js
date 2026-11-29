@@ -40,11 +40,19 @@ export async function chargerParcours(profilId = etat.profil.id) {
   const matieres = await chargerMatieres();
   const parId = Object.fromEntries(matieres.map((m) => [m.id, m]));
 
+  // Seule la version la plus recente d'une lecon ou d'une fiche est listee (script 12)
+  const dernieres = async (table) => {
+    let r = await sb.from(table).select("id, matiere_id, theme, date_creation, version").eq("profil_id", id).eq("actif", true)
+      .is("version_suivante", null).order("date_creation", { ascending: false }).limit(200);
+    if (r.error && /version/i.test(r.error.message)) {
+      r = await sb.from(table).select("id, matiere_id, theme, date_creation").eq("profil_id", id).eq("actif", true)
+        .order("date_creation", { ascending: false }).limit(200);
+    }
+    return r;
+  };
   const [rl, rf, rc, rb] = await Promise.all([
-    sb.from("lecons").select("id, matiere_id, theme, date_creation").eq("profil_id", id).eq("actif", true)
-      .order("date_creation", { ascending: false }).limit(200),
-    sb.from("fiches").select("id, matiere_id, theme, date_creation").eq("profil_id", id).eq("actif", true)
-      .order("date_creation", { ascending: false }).limit(200),
+    dernieres("lecons"),
+    dernieres("fiches"),
     sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin").eq("profil_id", id)
       .order("date_debut", { ascending: false }).limit(200),
     sb.rpc("bilan_notions", { p_profil: id }),
@@ -52,8 +60,8 @@ export async function chargerParcours(profilId = etat.profil.id) {
   for (const r of [rl, rf, rc]) if (r.error) throw r.error;
 
   const elements = [
-    ...(rl.data ?? []).map((x) => ({ type: "lecon", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_creation })),
-    ...(rf.data ?? []).map((x) => ({ type: "fiche", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_creation })),
+    ...(rl.data ?? []).map((x) => ({ type: "lecon", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_creation, version: x.version })),
+    ...(rf.data ?? []).map((x) => ({ type: "fiche", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_creation, version: x.version })),
     ...(rc.data ?? []).map((x) => ({
       type: "controle", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_fin || x.date_debut,
       statut: x.statut, note: x.note_sur_20,
@@ -87,7 +95,7 @@ export function ligneElement(e) {
   return '<a class="element ' + t.classe + '" href="#/' + e.type + "/" + e.id + '">' +
     '<span class="pictogramme">' + icone(t.icone, 22) + "</span>" +
     '<span class="texte"><span class="titre">' + echapper(e.theme) + "</span>" +
-    '<span class="details">' + t.libelle + " · " + echapper(e.matiere ? e.matiere.libelle : "") + " · " + dateRelative(e.date) + "</span></span>" +
+    '<span class="details">' + t.libelle + (e.version > 1 ? " v" + e.version : "") + " · " + echapper(e.matiere ? e.matiere.libelle : "") + " · " + dateRelative(e.date) + "</span></span>" +
     droite + "</a>";
 }
 

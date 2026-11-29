@@ -666,6 +666,17 @@ button, input, select, textarea { font: inherit; }
 .texte-invitation { width: 100%; border: 1.5px solid var(--bordure); border-radius: 10px; padding: 8px; font: 400 14px/1.4 var(--corps); background: #FFFFFF; margin: 8px 0; resize: vertical; }
 .bouton-inviter { align-self: flex-start; margin-top: 6px; }
 
+
+/* ---------- Versions et suites ---------- */
+
+.bandeau-version { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.puce-version { background: var(--encre); color: #FFFFFF; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 800; }
+.barre-actions.suites { padding: 12px; background: #FFFFFF; border: 2px dashed var(--encre); border-radius: 12px; max-width: 820px; }
+.choix-enrichir { display: flex; flex-direction: column; gap: 6px; }
+.choix-enrichir > label:not(.question-petite) { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border: 1.5px solid var(--bordure); border-radius: 10px; background: #FFFFFF; cursor: pointer; font-weight: 700; }
+.choix-enrichir input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--encre); flex-shrink: 0; }
+.choix-enrichir > label:has(input:checked) { border-color: var(--encre); background: var(--encre-claire); }
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {

@@ -38,8 +38,10 @@ function menus() {
 
 export function miseEnPage(routeActive, contenuHtml, options = {}) {
   const defilement = window.scrollY;
-  const dialogue = document.getElementById("dlgInvitation");
-  if (dialogue && dialogue.open) dialogue.close();
+  for (const idDlg of ["dlgInvitation", "dlgSuite"]) {
+    const dialogue = document.getElementById(idDlg);
+    if (dialogue && dialogue.open) dialogue.close();
+  }
   const p = etat.profil;
   const liens = menus();
   const initiale = echapper(p.prenom.charAt(0).toUpperCase());
@@ -359,5 +361,100 @@ export async function inviterMembre(profilId) {
       zone.select();
       info.textContent = "Sélectionnez le texte puis copiez-le.";
     }
+  });
+}
+
+// ---------------------------------------------------------------------
+// Suite d'un travail : enrichir une lecon / fiche, autre controle,
+// controle sur les erreurs. Redaction puis verification, avec suivi.
+// ---------------------------------------------------------------------
+
+function dialogueSuite() {
+  let d = document.getElementById("dlgSuite");
+  if (!d) {
+    d = document.createElement("dialog");
+    d.id = "dlgSuite";
+    d.className = "dialogue";
+    document.body.appendChild(d);
+  }
+  return d;
+}
+
+export async function lancerSuite(type, suite, libelle) {
+  const d = dialogueSuite();
+  if (!d.open) d.showModal();
+  const debut = Date.now();
+  const etapes = { redaction: "en_cours", relecture: "a_venir" };
+  const dessiner = () => {
+    d.innerHTML = '<h2 class="titre-main moyen">' + echapper(libelle) + "…</h2>" +
+      '<ol class="etapes">' +
+      '<li class="' + etapes.redaction + '"><span class="puce"></span>Rédaction</li>' +
+      '<li class="' + etapes.relecture + '"><span class="puce"></span>Vérification par une seconde IA</li></ol>' +
+      '<div class="chrono">' + Math.round((Date.now() - debut) / 1000) + " s</div>" +
+      '<p class="aide">Une à deux minutes. Ne fermez pas cette page.</p>';
+  };
+  dessiner();
+  const minuteur = setInterval(dessiner, 1000);
+  d.addEventListener("cancel", (e) => e.preventDefault(), { once: true }); // pas de fermeture par Echap
+
+  try {
+    const redige = await appelerFonction("generer-contenu", { type, suite });
+    etapes.redaction = "fait"; etapes.relecture = "en_cours"; dessiner();
+    let verifie = true, raison = "";
+    try {
+      const relu = await appelerFonction("relire-contenu", { type: redige.type, id: redige.id });
+      verifie = !!(relu.relecture && relu.relecture.effectuee);
+      if (!verifie) raison = "relecture écartée" + (relu.relecture && relu.relecture.ecartee ? " (" + relu.relecture.ecartee + ")" : "");
+    } catch (e) { verifie = false; raison = e.message; }
+    clearInterval(minuteur);
+    try {
+      sessionStorage.setItem("gai-savoir-verifie-" + redige.id, verifie ? "1" : "0");
+      sessionStorage.setItem("gai-savoir-raison-" + redige.id, raison);
+    } catch (e) { /* rien */ }
+    d.close();
+    location.hash = "#/" + redige.type + "/" + redige.id;
+  } catch (e) {
+    clearInterval(minuteur);
+    d.innerHTML = '<h2 class="titre-main moyen rouge">Préparation impossible</h2><p>' + echapper(e.message) + "</p>" +
+      '<div class="barre-actions"><button class="bouton" data-fermer>Fermer</button></div>';
+    d.querySelector("[data-fermer]").addEventListener("click", () => d.close());
+  }
+}
+
+// Fenetre "Enrichir" : choix rapides + demande libre
+export function ouvrirEnrichir(type, id) {
+  const d = dialogueSuite();
+  const choix = [
+    ["plus_detaille", "Plus détaillé"],
+    ["exemples", type === "lecon" ? "Plus d'exemples et d'exercices corrigés" : "Plus d'exemples"],
+    ["approfondir", "Aller plus loin"],
+    ["auteurs", "Ajouter des références d'auteurs et de textes"],
+    ["simplifier", "Simplifier (phrases plus courtes, mots expliqués)"],
+  ];
+  d.innerHTML =
+    '<h2 class="titre-main moyen">Enrichir ' + (type === "lecon" ? "la leçon" : "la fiche") + "</h2>" +
+    '<p class="aide">Une nouvelle version sera créée ; la version actuelle reste consultable.</p>' +
+    '<form id="formEnrichir" class="choix-enrichir">' +
+    choix.map(([v, l]) => '<label><input type="checkbox" name="option" value="' + v + '"><span>' + l + "</span></label>").join("") +
+    '<label class="question-petite" for="txtEnrichir">Autre demande (facultatif)</label>' +
+    '<textarea id="txtEnrichir" class="texte-invitation" rows="3" maxlength="500" ' +
+    'placeholder="ex. ajouter le rôle de Marie-Antoinette, une frise plus précise…"></textarea>' +
+    '<div class="message erreur" id="msgEnrichir" hidden></div>' +
+    '<div class="barre-actions"><button type="submit" class="bouton plein">Créer la nouvelle version</button>' +
+    '<button type="button" class="bouton rouge" data-fermer>Annuler</button></div></form>';
+  if (!d.open) d.showModal();
+  d.querySelector("[data-fermer]").addEventListener("click", () => d.close());
+  d.querySelector("#formEnrichir").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const options = [...d.querySelectorAll('input[name="option"]:checked')].map((c) => c.value);
+    const texte = d.querySelector("#txtEnrichir").value.trim();
+    if (!options.length && !texte) {
+      const m = d.querySelector("#msgEnrichir");
+      m.textContent = "Cochez au moins un choix ou écrivez votre demande.";
+      m.hidden = false;
+      return;
+    }
+    lancerSuite(type, { de_type: type, de_id: id, mode: "enrichir", options, texte },
+      "Nouvelle version " + (type === "lecon" ? "de la leçon" : "de la fiche"));
   });
 }

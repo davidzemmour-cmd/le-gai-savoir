@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, figure, libelleMatiere, libelleNiveau, dateCourte,
-  appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage,
+  appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite,
 } from "../commun.js";
 
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
@@ -226,6 +226,20 @@ function calculerBilan(corrections) {
   return Object.values(bilan).map((b) => ({ ...b, taux_reussite: b.points_max ? Math.round((b.points_obtenus / b.points_max) * 100) : 0 }));
 }
 
+function boutonsSuite(c) {
+  if (c.profil_id !== etat.profil.id || !etat.profil.controles_actifs) return "";
+  return '<div class="barre-actions ne-pas-imprimer suites">' +
+    '<button class="bouton rouge-plein" data-suite="nouveau">Un autre contrôle sur ce thème</button>' +
+    (Number(c.note_sur_20) < 20 ? '<button class="bouton rouge" data-suite="erreurs">Un contrôle sur mes erreurs</button>' : "") +
+    "</div>";
+}
+
+function brancherSuitesControle(c) {
+  document.querySelectorAll("[data-suite]").forEach((b) => b.addEventListener("click", () =>
+    lancerSuite("controle", { de_type: "controle", de_id: c.id, mode: b.dataset.suite },
+      b.dataset.suite === "erreurs" ? "Contrôle sur vos erreurs" : "Nouveau contrôle sur « " + c.theme + " »")));
+}
+
 function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
   const corrections = Array.isArray(r.corrections) ? r.corrections : [];
   miseEnPage("apprendre",
@@ -249,10 +263,12 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
         "</div></section>";
     }).join("") +
     "</article>" +
+    boutonsSuite(c) +
     '<div class="barre-actions ne-pas-imprimer">' +
     '<button class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Imprimer la copie corrigée</button>" +
     boutonMessage() +
     '<a class="bouton" href="#/apprendre/controle">Nouveau contrôle</a></div>');
+  brancherSuitesControle(c);
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
 }
@@ -285,9 +301,11 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
         "</section>";
     }).join("") +
     "</article>" +
+    boutonsSuite(c) +
     '<div class="barre-actions ne-pas-imprimer">' +
     '<button class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Imprimer la copie corrigée</button>" +
     boutonMessage() + "</div>");
+  brancherSuitesControle(c);
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
 }
