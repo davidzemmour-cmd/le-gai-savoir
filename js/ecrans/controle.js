@@ -237,7 +237,14 @@ function boutonsSuite(c) {
     "</div>";
 }
 
+// Les questions ratees deviennent des cartes de revision (script 13), une seule fois
+function cartesDuControle(c) {
+  if (c.profil_id !== etat.profil.id) return;
+  etat.supabase.rpc("cartes_depuis_controle", { p_controle: c.id }).then(() => {}, () => {});
+}
+
 function brancherSuitesControle(c) {
+  cartesDuControle(c);
   document.querySelectorAll("[data-suite]").forEach((b) => b.addEventListener("click", () =>
     lancerSuite("controle", { de_type: "controle", de_id: c.id, mode: b.dataset.suite },
       b.dataset.suite === "erreurs" ? "Contrôle sur vos erreurs" : "Nouveau contrôle sur « " + c.theme + " »")));

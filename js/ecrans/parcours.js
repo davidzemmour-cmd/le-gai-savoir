@@ -173,7 +173,7 @@ function dessiner(d, garderDefilement = false) {
     ? ""
     : '<section class="bloc-parcours"><h2>Notions à revoir</h2>' +
       (d.aRevoir.length
-        ? '<div class="liste-notions">' + d.aRevoir.slice(0, 8).map(ligneNotion).join("") + "</div>"
+        ? '<div class="liste-notions">' + d.aRevoir.slice(0, 8).map((n) => ligneNotion(n)).join("") + "</div>"
         : '<p class="aide">' + (d.nbNotes ? "Aucune pour l'instant : toutes vos notions dépassent " + SEUIL_A_REVOIR + " % de réussite. Bravo !"
           : "Elles apparaîtront après vos premiers contrôles.") + "</p>") +
       "</section>";

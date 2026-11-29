@@ -15,7 +15,7 @@ export async function chargerMonProfil() {
   if (!user) return null;
   const { data, error } = await supabase
     .from("profils")
-    .select("id, famille_id, prenom, niveau, est_parent, est_apprenant, controles_actifs")
+    .select("*")
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) throw error;

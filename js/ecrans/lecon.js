@@ -7,6 +7,7 @@ import {
   etat, miseEnPage, entete, markdown, figure, blocSources, libelleMatiere, libelleNiveau,
   dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume,
 } from "../commun.js";
+import { creerCartesEnFond } from "./reviser.js";
 
 function avertissementVerification(id) {
   let verifie = "1", raison = "";
@@ -141,6 +142,7 @@ export async function ecranLecon(id) {
   brancherBoutonMessage({ type: "lecon", id: l.id, titre }, l.profil_id);
   brancherVerification("lecon", l.id, () => ecranLecon(l.id));
   brancherSuites("lecon", l, titre);
+  if (l.profil_id === etat.profil.id && !l.version_suivante) creerCartesEnFond("lecon", l.id);
 }
 
 // ---------------------------------------------------------------------
@@ -224,4 +226,5 @@ export async function ecranFiche(id) {
   brancherBoutonMessage({ type: "fiche", id: f.id, titre: c.titre || f.theme }, f.profil_id);
   brancherVerification("fiche", f.id, () => ecranFiche(f.id));
   brancherSuites("fiche", f, c.titre || f.theme);
+  if (f.profil_id === etat.profil.id && !f.version_suivante) creerCartesEnFond("fiche", f.id);
 }

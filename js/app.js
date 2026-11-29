@@ -89,6 +89,8 @@ async function afficher() {
 
   try {
     switch (route) {
+      case "reviser":
+        return (await import("./ecrans/reviser.js")).ecranReviser();
       case "messages":
         return (await import("./ecrans/messages.js")).ecranMessages(parametre);
       case "apprendre":
@@ -230,27 +232,39 @@ async function ecranAccueil() {
   const zone = document.getElementById("zoneAccueil");
   try {
     const parcours = await import("./ecrans/parcours.js");
-    const d = await parcours.chargerParcours();
+    const reviser = await import("./ecrans/reviser.js");
+    const [d, rev] = await Promise.all([parcours.chargerParcours(), reviser.etatRevisions().catch(() => null)]);
     if (!document.body.contains(zone)) return; // l'utilisateur a change d'ecran entre-temps
 
     const enCours = d.elements.filter((e) => e.type === "controle" && e.statut !== "termine").slice(0, 2);
     const recents = d.elements.filter((e) => !enCours.includes(e)).slice(0, 4);
     let html = "";
+    // Revisions du jour (programme de revision)
+    if (rev) {
+      const aFaire = Math.min(rev.dues, Number(etat.profil.cartes_par_jour ?? 10));
+      html += '<section class="encart-revision' + (aFaire ? "" : " calme") + '">' +
+        '<div class="texte"><span class="titre">' +
+        (aFaire ? "Révisions du jour : " + aFaire + " carte" + (aFaire > 1 ? "s" : "")
+          : rev.faiteAujourdHui ? "Révisions du jour : terminées" : "Pas de révision due aujourd'hui") + "</span>" +
+        '<span class="details">' + (rev.serie ? "Série : " + rev.serie + " jour" + (rev.serie > 1 ? "s" : "") + " de suite" : "Environ 5 minutes par jour") + "</span></div>" +
+        (aFaire || etat.profil.culture_generale ? '<a class="bouton ' + (aFaire ? "plein" : "") + '" href="#/reviser">Réviser</a>' : "") +
+        "</section>";
+    }
     if (enCours.length) {
       html += '<section class="bloc-parcours"><h2>À terminer</h2><div class="liste-elements">' +
         enCours.map(parcours.ligneElement).join("") + "</div></section>";
     }
     if (d.aRevoir.length) {
       html += '<section class="bloc-parcours"><h2>Notions à revoir</h2><div class="liste-notions">' +
-        d.aRevoir.slice(0, 3).map(parcours.ligneNotion).join("") + "</div></section>";
+        d.aRevoir.slice(0, 3).map((n) => parcours.ligneNotion(n)).join("") + "</div></section>";
     }
     if (recents.length) {
       html += '<section class="bloc-parcours"><h2>Récemment</h2><div class="liste-elements">' +
         recents.map(parcours.ligneElement).join("") + "</div>" +
         '<a class="lien-suite" href="#/parcours">Voir tout mon parcours</a></section>';
     }
-    if (!html) {
-      html = '<section class="carte pointillee"><b>Bienvenue !</b><br>' +
+    if (!d.elements.length) {
+      html += '<section class="carte pointillee"><b>Bienvenue !</b><br>' +
         "Choisissez ci-dessus une leçon, une fiche ou un contrôle. Vos travaux apparaîtront ensuite ici.</section>";
     }
     zone.innerHTML = html;
