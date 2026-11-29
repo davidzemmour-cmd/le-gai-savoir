@@ -483,3 +483,44 @@ export function ouvrirEnrichir(type, id) {
       "Nouvelle version " + (type === "lecon" ? "de la leçon" : "de la fiche"));
   });
 }
+
+// ---------------------------------------------------------------------
+// Mention de la verification (relecture par une seconde IA), script 16
+// ---------------------------------------------------------------------
+
+function nomIA(texte) {
+  const nom = String(texte ?? "").split(" ")[0].toLowerCase();
+  return { claude: "Claude", gemini: "Gemini", groq: "Groq", openrouter: "OpenRouter" }[nom] || nom || "une seconde IA";
+}
+
+export function mentionRelecture(ligne, avecConseil = true) {
+  let relu = ligne.relu;
+  let raison = ligne.relecture_raison || "";
+  // Contenu cree juste avant (ou script 16 pas encore execute) : on regarde la session
+  if (relu === undefined || relu === null) {
+    try {
+      const v = sessionStorage.getItem("gai-savoir-verifie-" + ligne.id);
+      if (v === "0") { relu = false; raison = sessionStorage.getItem("gai-savoir-raison-" + ligne.id) || ""; }
+      else if (v === "1") relu = true;
+    } catch (e) { /* rien */ }
+  }
+  if (relu === true) {
+    const quand = ligne.date_relecture ? " le " + new Date(ligne.date_relecture).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const nb = Number(ligne.nb_corrections);
+    return '<div class="mention-relecture verifie">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>' +
+      "<span>Énoncé vérifié par une seconde IA" + (ligne.relu_par ? " (" + echapper(nomIA(ligne.relu_par)) + ")" : "") + quand +
+      (ligne.nb_corrections !== undefined && ligne.nb_corrections !== null
+        ? nb ? " · " + nb + " correction" + (nb > 1 ? "s" : "") + " apportée" + (nb > 1 ? "s" : "") : " · aucune erreur trouvée" : "") +
+      "</span></div>";
+  }
+  if (relu === false) {
+    return '<div class="mention-relecture non-verifie">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>' +
+      "<span><span><b>Énoncé non vérifié</b> par une seconde IA : il peut contenir des erreurs.</span>" +
+      (raison ? '<small class="ne-pas-imprimer">Raison : ' + echapper(raison.slice(0, 300)) + "</small>" : "") +
+      (avecConseil ? '<small class="ne-pas-imprimer">Utilisez « Faire vérifier » en bas de la page.</small>' : "") +
+      "</span></div>";
+  }
+  return "";
+}

@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, figure, libelleMatiere, libelleNiveau, dateCourte,
-  appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume,
+  appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume, mentionRelecture,
 } from "../commun.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
 
@@ -33,7 +33,7 @@ export async function ecranControle(id) {
   ecranAttente("apprendre");
   const sb = etat.supabase;
   const { data: c, error } = await sb
-    .from("controles").select("id, profil_id, matiere_id, theme, niveau, statut, note_sur_20, date_debut, date_fin")
+    .from("controles").select("*")
     .eq("id", id).maybeSingle();
   if (error || !c) return ecranErreur("apprendre", "Contrôle introuvable", error ? error.message : "Ce contrôle n'existe pas ou ne vous est pas accessible.");
 
@@ -45,7 +45,8 @@ export async function ecranControle(id) {
   const matiere = await libelleMatiere(c.matiere_id);
   const enTete =
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(c.niveau)) + " · " + dateCourte(c.date_debut) + "</div>" +
-    '<h1 class="titre-main grand">' + echapper(c.theme) + "</h1>";
+    '<h1 class="titre-main grand">' + echapper(c.theme) + "</h1>" +
+    mentionRelecture(c, false);
 
   if (c.statut === "termine") {
     if (corrigesRecus[id]) return afficherCorrection(c, enTete, corrigesRecus[id]);
@@ -81,9 +82,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
     '<article class="document-imprimable controle">' +
     enTete +
     '<div class="bandeau-note">Noté sur 20 · ' + questions.length + " questions</div>" +
-    (verificationNonFaite(c.id)
-      ? '<div class="message info ne-pas-imprimer">La vérification par une seconde IA n\'a pas pu être faite : ce sujet n\'a pas été relu.</div>'
-      : "") +
+
     '<form id="formCopie" novalidate>' +
     questions.map((q) => {
       let zone = "";

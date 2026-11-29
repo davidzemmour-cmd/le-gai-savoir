@@ -754,6 +754,17 @@ dialog.camera.eclair video { opacity: 0.3; }
 .etat-travail.fait { background: #DCFCE7; color: var(--vert); }
 .etat-travail.retard { background: var(--rouge-clair); color: var(--rouge-fonce); }
 
+
+/* ---------- Mention de la verification ---------- */
+
+.mention-relecture { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; border-radius: 10px; padding: 8px 12px; max-width: 820px; }
+.mention-relecture svg { flex-shrink: 0; margin-top: 1px; }
+.mention-relecture span { display: flex; flex-direction: column; gap: 2px; }
+.mention-relecture small { font-size: 12px; opacity: 0.85; }
+.mention-relecture.verifie { background: #F0FDF4; border: 1.5px solid #86EFAC; color: var(--vert); font-weight: 700; }
+.mention-relecture.non-verifie { background: var(--ocre-clair); border: 1.5px solid var(--ocre); color: var(--ocre-fonce); }
+@media print { .mention-relecture { background: none !important; border: 1px solid #94A3B8 !important; color: #334155 !important; padding: 4px 8px; } }
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {

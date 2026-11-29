@@ -5,7 +5,7 @@
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, markdown, figure, blocSources, libelleMatiere, libelleNiveau,
-  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume,
+  dateCourte, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, appelerFonction, ouvrirEnrichir, lancerSuite, garderEcranAllume, mentionRelecture,
 } from "../commun.js";
 import { creerCartesEnFond } from "./reviser.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
@@ -140,7 +140,7 @@ export async function ecranLecon(id) {
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(l.niveau)) + " · " + dateCourte(l.date_creation) + "</div>" +
     '<h1 class="titre-main grand">' + echapper(titre) + "</h1>" +
     bandeauVersion("lecon", l) +
-    avertissementVerification(l.id) +
+    mentionRelecture(l) +
     (illustrations.length ? '<div class="illustrations">' + illustrations.map(figure).join("") + "</div>" : "") +
     '<div class="texte-cours">' + markdown(contenu) + "</div>" +
     blocSources(l.sources) +
@@ -226,7 +226,7 @@ export async function ecranFiche(id) {
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(f.niveau)) + " · " + dateCourte(f.date_creation) + "</div>" +
     '<h1 class="titre-main grand">' + echapper(c.titre || f.theme) + "</h1>" +
     bandeauVersion("fiche", f) +
-    avertissementVerification(f.id) +
+    mentionRelecture(f) +
     (illustrations.length ? '<div class="illustrations">' + illustrations.map(figure).join("") + "</div>" : "") +
     corps +
     blocSources(sources) +
