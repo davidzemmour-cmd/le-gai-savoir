@@ -100,7 +100,8 @@ function barreActions(proprietaire, ligne) {
         "</div>"
       : "") +
     '<div class="barre-actions ne-pas-imprimer">' +
-    (moi ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
+    // Un parent peut aussi faire verifier le travail d'un enfant (ex. travail prepare pour lui)
+    (moi || etat.profil.est_parent ? '<button class="bouton" data-action="verifier">Faire vérifier</button>' : "") +
     (moi && etat.profil.est_parent ? '<button class="bouton ocre" data-action="proposer">Proposer à un enfant</button>' : "") +
     '<button class="bouton" data-action="imprimer">' +
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
