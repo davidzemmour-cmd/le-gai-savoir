@@ -6,7 +6,8 @@
 // =====================================================================
 
 import { echapper, icone } from "../outils.js";
-import { etat, chargerMatieres, appelerFonction, garderEcranAllume, cleConversation } from "../commun.js";
+import { etat, chargerMatieres, appelerFonction, garderEcranAllume, preparerFichier } from "../commun.js";
+import { prendrePhotos } from "../camera.js";
 import { jourLocal } from "./reviser.js";
 
 const TYPES = { lecon: "leçon", fiche: "fiche de révision", controle: "contrôle" };
@@ -67,6 +68,19 @@ export async function ouvrirProposer(options = {}) {
     '<label class="question-petite" for="txtThemeProp">Thème</label>' +
     '<input id="txtThemeProp" class="saisie" maxlength="300" value="' + echapper(options.theme || "") + '"' +
     (options.source ? " readonly" : "") + ' placeholder="ex. les fractions, Saint Louis">' +
+    '<section class="cours-joints cours-proposer">' +
+    '<div class="question-petite">S\'appuyer sur son cours ou un document (facultatif)</div>' +
+    '<div class="boutons-cours">' +
+    '<button type="button" class="bouton ocre" id="btnPhotoProp">Photo</button>' +
+    '<label class="bouton ocre">Fichier<input type="file" id="filFichierProp" accept="image/*,application/pdf" hidden></label>' +
+    '<input type="file" id="filPhotoProp" accept="image/*" capture="environment" hidden>' +
+    "</div>" +
+    '<div class="aide">Photo de son cahier ou de son manuel, fiche du professeur, PDF… Les documents déjà joints par vous ou par l\'enfant sont listés ci-dessous.</div>' +
+    '<div id="lstDocsProp" class="liste-docs-proposer"></div>' +
+    '<fieldset id="grpModeProp" class="mode-sources" hidden><legend>Utiliser :</legend>' +
+    '<label><input type="radio" name="modeProp" value="documents_seuls" checked>Seulement ces documents</label>' +
+    '<label><input type="radio" name="modeProp" value="documents_et_recherche">Ces documents + les recherches de l\'application</label>' +
+    "</fieldset></section>" +
     '<label class="question-petite" for="txtMot">Un mot pour lui (facultatif)</label>' +
     '<textarea id="txtMot" class="texte-invitation" rows="2" maxlength="500" placeholder="ex. Pour réviser ton contrôle de jeudi !"></textarea>' +
     '<label class="question-petite" for="datEcheance">À faire pour le (facultatif)</label>' +
@@ -82,7 +96,10 @@ export async function ouvrirProposer(options = {}) {
   const majAide = () => {
     const enfant = enfants.find((e) => e.id === d.querySelector("#cmbEnfant").value);
     const t = d.querySelector('input[name="type"]:checked').value;
-    if (options.source && t !== "controle" && options.source.niveau === enfant.niveau) {
+    if (coches.size > 0) {
+      aide.textContent = "Le travail sera rédigé au niveau de " + enfant.prenom + " à partir des " + coches.size +
+        " document(s) coché(s), puis vérifié. Vous pourrez le relire avant de l'envoyer.";
+    } else if (options.source && t !== "controle" && options.source.niveau === enfant.niveau) {
       aide.textContent = "Ce travail est déjà au niveau de " + enfant.prenom + " : une copie sera placée dans son espace.";
     } else if (options.source && t === "controle") {
       aide.textContent = "Un contrôle neuf sur ce thème sera préparé au niveau de " + enfant.prenom + ".";
@@ -91,9 +108,77 @@ export async function ouvrirProposer(options = {}) {
         "), puis vérifié. Vous pourrez le relire avant de l'envoyer.";
     }
   };
-  d.querySelector("#cmbEnfant").addEventListener("change", majAide);
+  // ----- Documents (cours de l'enfant, documents du parent) -----
+  const coches = new Set();
+  let docs = [];
+  const enLecture = new Map(); // id provisoire -> nom
+  const chargerDocs = async () => {
+    const enfantId = d.querySelector("#cmbEnfant").value;
+    const { data } = await etat.supabase.from("documents").select("id, nom, statut, profil_id, matiere_id, date_creation")
+      .in("profil_id", [etat.profil.id, enfantId]).order("date_creation", { ascending: false }).limit(40);
+    docs = data ?? [];
+    for (const id of [...coches]) if (!docs.some((x) => x.id === id)) coches.delete(id);
+  };
+  const dessinerDocs = () => {
+    const enfant = enfants.find((e) => e.id === d.querySelector("#cmbEnfant").value);
+    const lignes = [...enLecture.values()].map((nom) =>
+      '<div class="document"><span class="nom">' + echapper(nom) + '</span><span class="etat">Lecture en cours…</span></div>');
+    for (const x of docs) {
+      const lu = x.statut === "lu";
+      lignes.push('<div class="document"><input type="checkbox" id="dp_' + x.id + '" data-doc-prop="' + x.id + '"' +
+        (coches.has(x.id) ? " checked" : "") + (lu ? "" : " disabled") + ">" +
+        '<label for="dp_' + x.id + '"><span class="nom">' + echapper(x.nom) + "</span>" +
+        '<span class="etat ' + (lu ? "ok" : "ko") + '">' + (x.profil_id === etat.profil.id ? "à vous" : "de " + echapper(enfant ? enfant.prenom : "l'enfant")) +
+        (lu ? "" : " · non lu") + "</span></label></div>");
+    }
+    d.querySelector("#lstDocsProp").innerHTML = lignes.join("") || '<p class="aide">Aucun document pour l\'instant.</p>';
+    d.querySelector("#grpModeProp").hidden = coches.size === 0;
+    d.querySelectorAll("[data-doc-prop]").forEach((c) => c.addEventListener("change", () => {
+      if (c.checked) coches.add(c.dataset.docProp); else coches.delete(c.dataset.docProp);
+      d.querySelector("#grpModeProp").hidden = coches.size === 0;
+      majAide();
+    }));
+  };
+  const ajouterDoc = async (fichier) => {
+    if (!fichier) return;
+    const provisoire = crypto.randomUUID();
+    enLecture.set(provisoire, fichier.name || "photo");
+    dessinerDocs();
+    try {
+      const prepare = await preparerFichier(fichier);
+      const chemin = etat.profil.id + "/" + crypto.randomUUID() + "." + prepare.extension;
+      const { error: eEnvoi } = await etat.supabase.storage.from("documents").upload(chemin, prepare.blob, { contentType: prepare.type });
+      if (eEnvoi) throw eEnvoi;
+      const { data: doc, error: eDoc } = await etat.supabase.from("documents").insert({
+        profil_id: etat.profil.id, matiere_id: d.querySelector("#cmbMatiereProp").value || null,
+        nom: prepare.nom, type_fichier: prepare.type, chemin_stockage: chemin, taille_octets: prepare.blob.size,
+      }).select("id").single();
+      if (eDoc) throw eDoc;
+      await appelerFonction("lire-document", { document_id: doc.id });
+      coches.add(doc.id);
+    } catch (e) {
+      const msg = d.querySelector("#msgProposer");
+      msg.textContent = "Le document n'a pas pu être lu : " + e.message;
+      msg.hidden = false;
+    }
+    enLecture.delete(provisoire);
+    await chargerDocs();
+    dessinerDocs();
+    majAide();
+  };
+  d.querySelector("#btnPhotoProp").addEventListener("click", async () => {
+    const photos = await prendrePhotos();
+    if (photos === null) return d.querySelector("#filPhotoProp").click();
+    for (const f of photos) await ajouterDoc(f);
+  });
+  d.querySelector("#filPhotoProp").addEventListener("change", (e) => ajouterDoc(e.target.files[0]));
+  d.querySelector("#filFichierProp").addEventListener("change", (e) => ajouterDoc(e.target.files[0]));
+
+  d.querySelector("#cmbEnfant").addEventListener("change", async () => { majAide(); await chargerDocs(); dessinerDocs(); });
   d.querySelectorAll('input[name="type"]').forEach((r) => r.addEventListener("change", majAide));
   majAide();
+  await chargerDocs();
+  dessinerDocs();
 
   d.querySelector("#formProposer").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -104,13 +189,20 @@ export async function ouvrirProposer(options = {}) {
     const mot = d.querySelector("#txtMot").value.trim();
     const echeance = d.querySelector("#datEcheance").value || null;
     const msg = d.querySelector("#msgProposer");
-    if (!theme) { msg.textContent = "Indiquez un thème."; msg.hidden = false; return; }
-    preparer({ enfant, type: t, matiere, theme, mot, echeance, source: options.source });
+    if (enLecture.size) { msg.textContent = "Patientez : un document est en cours de lecture."; msg.hidden = false; return; }
+    if (!theme && coches.size === 0) { msg.textContent = "Indiquez un thème ou cochez un document."; msg.hidden = false; return; }
+    const modeEl = d.querySelector('input[name="modeProp"]:checked');
+    preparer({
+      enfant, type: t, matiere, theme, mot, echeance,
+      source: coches.size ? null : options.source,
+      documents: [...coches], mode: modeEl ? modeEl.value : "documents_seuls",
+    });
   });
 }
 
-async function preparer({ enfant, type, matiere, theme, mot, echeance, source }) {
+async function preparer({ enfant, type, matiere, theme: themeDemande, mot, echeance, source, documents = [], mode = "documents_seuls" }) {
   const d = dialogue();
+  let theme = themeDemande;
   const debut = Date.now();
   const etapes = { redaction: "en_cours", relecture: "a_venir" };
   const dessiner = () => {
@@ -135,8 +227,10 @@ async function preparer({ enfant, type, matiere, theme, mot, echeance, source })
     } else {
       const redige = await appelerFonction("generer-contenu", {
         type, matiere_code: matiere.code, theme, pour_profil_id: enfant.id,
+        documents_ids: documents, mode_sources: documents.length ? mode : "recherche",
       });
       contenuId = redige.id;
+      if (!theme) theme = redige.titre || (redige.fiche && redige.fiche.titre) || "Travail sur document";
       etapes.redaction = "fait"; etapes.relecture = "en_cours"; dessiner();
       try {
         const relu = await appelerFonction("relire-contenu", { type, id: contenuId }, { reessayer: true });
