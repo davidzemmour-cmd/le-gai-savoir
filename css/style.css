@@ -765,6 +765,45 @@ dialog.camera.eclair video { opacity: 0.3; }
 .mention-relecture.non-verifie { background: var(--ocre-clair); border: 1.5px solid var(--ocre); color: var(--ocre-fonce); }
 @media print { .mention-relecture { background: none !important; border: 1px solid #94A3B8 !important; color: #334155 !important; padding: 4px 8px; } }
 
+
+/* ---------- Copie papier (A4) ---------- */
+
+.copie-papier { background: #FFFFFF; color: #111827; max-width: 794px; padding: 36px 40px; border: 1px solid var(--bordure); font-family: var(--corps); font-size: 15px; line-height: 1.45; }
+.entete-papier { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #111827; padding-bottom: 10px; }
+.marque-papier { font-family: var(--titre); font-size: 22px; color: var(--encre); }
+.titre-papier { font-size: 24px; margin: 2px 0; }
+.sous-titre-papier { color: #374151; }
+.cases-papier { display: flex; gap: 8px; flex-shrink: 0; }
+.case-appreciation { width: 190px; height: 74px; border: 1.5px solid #111827; padding: 4px 6px; font-size: 11px; color: #4B5563; }
+.case-note { width: 84px; height: 74px; border: 2px solid var(--rouge-fonce); border-radius: 50%; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 12px 16px 0; font-weight: 800; color: var(--rouge-fonce); }
+.identite-papier { display: flex; gap: 18px; margin: 14px 0 6px; flex-wrap: wrap; }
+.identite-papier span { flex: 1 1 160px; display: flex; gap: 6px; white-space: nowrap; }
+.identite-papier i { flex: 1; border-bottom: 1px dotted #6B7280; font-style: normal; font-weight: 700; padding-left: 4px; }
+.consignes-papier { font-size: 13px; color: #374151; border: 1px solid #D1D5DB; padding: 6px 10px; margin: 8px 0 14px; }
+.partie-papier h2 { font-size: 16px; border-bottom: 1px solid #111827; padding-bottom: 2px; margin: 18px 0 8px; }
+.question-papier { margin-bottom: 12px; break-inside: avoid; }
+.question-papier p { margin: 0 0 4px; }
+.question-papier .illustration { max-width: 260px; border: none; padding: 0; }
+.question-papier .illustration img { max-height: 160px; background: none; }
+.choix-papier { display: flex; flex-wrap: wrap; gap: 4px 22px; padding-left: 18px; }
+.lignes-papier { background-image: repeating-linear-gradient(180deg, transparent 0, transparent 31px, #9FB3DC 31px, #9FB3DC 32px); }
+.pied-papier { display: none; }
+
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm;
+    @bottom-left { content: "Le Gai Savoir"; font: 10px Arial, sans-serif; color: #6B7280; }
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 10px Arial, sans-serif; color: #6B7280; } }
+  body.mode-papier .contenu { padding: 0 !important; border: none !important; }
+  body.mode-papier .copie-papier { border: none; padding: 0; max-width: none; }
+  body.mode-papier .mention-relecture { display: none !important; }
+  .lignes-papier { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .case-note { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (max-width: 599px) {
+  .copie-papier { padding: 16px; font-size: 14px; }
+  .entete-papier { flex-direction: column; }
+}
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {

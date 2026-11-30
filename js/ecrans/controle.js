@@ -105,7 +105,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
     (lectureSeule
       ? '<div class="message info">Ce contrôle n\'a pas encore été rendu : vous voyez le sujet, sans les réponses.</div>'
       : '<button type="submit" class="bouton plein grand-bouton rouge-plein" id="btnRendre">Rendre ma copie</button>') +
-    '<button type="button" class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Imprimer le sujet</button>" +
+    '<button type="button" class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Copie papier à imprimer</button>" +
     boutonMessage() +
     "</div>" +
     "</form></article>" +
@@ -113,7 +113,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
 
   miseEnPage("apprendre", html);
 
-  document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
+  document.querySelector('[data-action="imprimer"]').addEventListener("click", () => afficherCopiePapier(c, questions));
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
   gererTravailPropose("controle", c);
   if (lectureSeule) {
@@ -323,4 +323,73 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
   brancherSuitesControle(c);
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
+}
+
+// ---------------------------------------------------------------------
+// Copie papier vierge (format A4 de la maquette) : en-tete, bareme,
+// QCM a cocher, lignes d'ecriture proportionnelles aux points
+// ---------------------------------------------------------------------
+
+async function afficherCopiePapier(c, questions) {
+  const matiere = await libelleMatiere(c.matiere_id);
+  const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
+  const qcm = questions.filter((q) => q.type === "qcm");
+  const redigees = questions.filter((q) => q.type !== "qcm");
+  const somme = (liste) => liste.reduce((t, q) => t + Number(q.points), 0);
+  const pts = (n) => nombre(n) + " point" + (Number(n) > 1 ? "s" : "");
+  const ptsQcm = qcm.length ? Number(qcm[0].points) : 0;
+  const memePoints = qcm.every((q) => Number(q.points) === ptsQcm);
+
+  const bareme = [
+    qcm.length ? "QCM " + (memePoints ? qcm.length + " × " + pts(ptsQcm) : pts(somme(qcm))) : "",
+    redigees.length ? "questions rédigées " + redigees.map((q) => nombre(q.points)).join(" + ") + " points" : "",
+  ].filter(Boolean).join(" · ");
+  const duree = Math.max(15, Math.round((questions.length * 3 + somme(redigees) * 2) / 5) * 5);
+
+  const html =
+    '<div class="barre-actions ne-pas-imprimer">' +
+    '<button class="bouton plein" id="btnImprimerPapier">' + ICONE_IMPRIMER + "Imprimer</button>" +
+    '<button class="bouton" id="btnRetourCopie">Retour au contrôle</button></div>' +
+    '<p class="aide ne-pas-imprimer">Aperçu de la copie papier. Dans la fenêtre d\'impression, choisissez le format A4 ; ' +
+    "décochez « En-têtes et pieds de page » pour une page plus propre.</p>" +
+    '<article class="copie-papier">' +
+    '<header class="entete-papier"><div>' +
+    '<div class="marque-papier">Le Gai Savoir</div>' +
+    '<h1 class="titre-papier">Contrôle de ' + echapper(matiere.toLowerCase()) + "</h1>" +
+    '<div class="sous-titre-papier">' + echapper(c.theme) + " · " + echapper(libelleNiveau(c.niveau)) + "</div></div>" +
+    '<div class="cases-papier"><div class="case-appreciation"><span>Appréciation</span></div>' +
+    '<div class="case-note"><span></span>/ 20</div></div></header>' +
+    '<div class="identite-papier"><span>Nom : <i></i></span><span>Prénom : <i>' + echapper(eleve ? eleve.prenom : "") + "</i></span>" +
+    "<span>Date : <i></i></span></div>" +
+    '<p class="consignes-papier">Durée conseillée : ' + duree + " minutes · Barème : " + bareme + "." +
+    (qcm.length ? " Cochez une seule case par QCM." : "") + "</p>" +
+    (qcm.length
+      ? '<section class="partie-papier"><h2>Partie 1 — Questions à choix multiples (' + pts(somme(qcm)) + ")</h2>" +
+        qcm.map((q) => '<div class="question-papier"><p><b>' + q.ordre + ".</b> " + echapper(q.enonce) +
+          (memePoints ? "" : " <small>(" + pts(q.points) + ")</small>") + "</p>" +
+          figure(q.illustration) +
+          '<div class="choix-papier">' + (q.choix ?? []).map((ch) => "<span>☐ " + echapper(ch) + "</span>").join("") + "</div></div>").join("") +
+        "</section>"
+      : "") +
+    (redigees.length
+      ? '<section class="partie-papier"><h2>Partie ' + (qcm.length ? "2" : "1") + " — Questions rédigées (" + pts(somme(redigees)) + ")</h2>" +
+        redigees.map((q) => {
+          const lignes = Math.min(18, 3 + Math.round(Number(q.points) * 2));
+          return '<div class="question-papier redigee-papier"><p><b>' + q.ordre + ".</b> " + echapper(q.enonce) +
+            " <small>(" + pts(q.points) + ")</small></p>" + figure(q.illustration) +
+            '<div class="lignes-papier" style="height:' + (lignes * 32) + 'px"></div></div>';
+        }).join("") +
+        "</section>"
+      : "") +
+    '<footer class="pied-papier">Le Gai Savoir · contrôle préparé le ' + dateCourte(c.date_debut) + "</footer>" +
+    "</article>";
+
+  miseEnPage("apprendre", html);
+  document.body.classList.add("mode-papier");
+  document.getElementById("btnImprimerPapier").addEventListener("click", () => window.print());
+  document.getElementById("btnRetourCopie").addEventListener("click", () => {
+    document.body.classList.remove("mode-papier");
+    ecranControle(c.id);
+  });
+  window.addEventListener("hashchange", () => document.body.classList.remove("mode-papier"), { once: true });
 }
