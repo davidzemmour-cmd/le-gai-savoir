@@ -5,7 +5,7 @@
 
 import { echapper } from "../outils.js";
 import { prendrePhotos } from "../camera.js";
-import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier, garderEcranAllume, boutonRenommer, renommerDocument } from "../commun.js";
+import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier, garderEcranAllume, boutonRenommer, renommerDocument, boutonVoir, voirDocument } from "../commun.js";
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
 const NB_MATIERES_VISIBLES = 6;
@@ -60,7 +60,7 @@ export async function ecranApprendre(typeDemande) {
 
 async function chargerDocuments() {
   const { data, error } = await etat.supabase
-    .from("documents").select("id, nom, statut, chemin_stockage, type_fichier, date_creation")
+    .from("documents").select("id, nom, statut, chemin_stockage, type_fichier, texte_extrait, date_creation")
     .eq("profil_id", etat.profil.id).order("date_creation", { ascending: false });
   if (error) throw error;
   documents = data ?? [];
@@ -153,7 +153,7 @@ function listeDocuments() {
       (choix.documents.has(d.id) ? " checked" : "") + (lu ? "" : " disabled") + ">" +
       '<label for="doc_' + d.id + '"><span class="nom">' + echapper(d.nom) + "</span>" +
       '<span class="etat ' + (lu ? "ok" : d.statut === "erreur" ? "ko" : "") + '">' + etatTexte + "</span></label>" +
-      (d.id !== "envoi" ? boutonRenommer(d) : "") +
+      (d.id !== "envoi" ? boutonVoir(d) + boutonRenommer(d) : "") +
       '<button type="button" class="supprimer" data-supprimer="' + d.id + '" aria-label="Supprimer ' + echapper(d.nom) + '">' +
       '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
       'stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>' +
@@ -212,6 +212,10 @@ function brancherDocuments(matieres) {
   }));
   document.querySelectorAll("[data-supprimer]").forEach((b) => b.addEventListener("click", () =>
     supprimerDocument(b.dataset.supprimer, matieres)));
+  document.querySelectorAll("[data-voir-doc]").forEach((b) => b.addEventListener("click", () => {
+    const d = documents.find((x) => x.id === b.dataset.voirDoc);
+    if (d) voirDocument(d);
+  }));
   document.querySelectorAll("[data-renommer]").forEach((b) => b.addEventListener("click", async () => {
     const d = documents.find((x) => x.id === b.dataset.renommer);
     if (d && await renommerDocument(d)) rafraichirDocuments(matieres);

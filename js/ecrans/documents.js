@@ -4,7 +4,7 @@
 
 import { echapper } from "../outils.js";
 import { prendrePhotos } from "../camera.js";
-import { etat, miseEnPage, chargerMatieres, appelerFonction, ecranAttente, ecranErreur, preparerFichier, boutonRenommer, renommerDocument } from "../commun.js";
+import { etat, miseEnPage, chargerMatieres, appelerFonction, ecranAttente, ecranErreur, preparerFichier, boutonRenommer, renommerDocument, voirDocument } from "../commun.js";
 
 let documents = [];
 let matieres = [];
@@ -122,7 +122,7 @@ function carteDocument(d, parId) {
     "</select>" +
     (lu ? '<button type="button" class="bouton petit plein" data-utiliser="' + d.id + '">Utiliser</button>' : "") +
     (lu ? '<button type="button" class="bouton petit" data-voir="' + d.id + '">' + (estOuvert ? "Fermer le texte" : "Texte lu") + "</button>" : "") +
-    '<button type="button" class="bouton petit" data-original="' + d.id + '">Original</button>' +
+    '<button type="button" class="bouton petit" data-original="' + d.id + '">Voir</button>' +
     (!lu && !lecture ? '<button type="button" class="bouton petit ocre" data-relire="' + d.id + '">Relire</button>' : "") +
     "</div>" +
     (estOuvert
@@ -180,7 +180,10 @@ function brancher() {
     if (zone) zone.insertAdjacentHTML("afterend", '<div class="message info">Texte corrigé enregistré. Les prochaines leçons et contrôles l\'utiliseront.</div>');
   }));
   tous("[data-relire]", (b) => b.addEventListener("click", () => lire(b.dataset.relire, true)));
-  tous("[data-original]", (b) => b.addEventListener("click", () => ouvrirOriginal(b.dataset.original)));
+  tous("[data-original]", (b) => b.addEventListener("click", () => {
+    const d = documents.find((x) => x.id === b.dataset.original);
+    if (d) voirDocument(d);
+  }));
   tous("[data-matiere-doc]", (s) => s.addEventListener("change", () => changerMatiere(s.dataset.matiereDoc, s.value)));
   tous("[data-utiliser]", (b) => b.addEventListener("click", () => {
     const d = documents.find((x) => x.id === b.dataset.utiliser);
@@ -230,19 +233,6 @@ async function lire(id, relire) {
   enLecture.delete(id);
   try { await charger(); } catch (e) { /* rien */ }
   dessiner(true, message);
-}
-
-async function ouvrirOriginal(id) {
-  const d = documents.find((x) => x.id === id);
-  if (!d) return;
-  // Fenetre ouverte tout de suite (sinon le telephone la bloque), puis remplie
-  const fenetre = window.open("", "_blank");
-  const { data, error } = await etat.supabase.storage.from("documents").createSignedUrl(d.chemin_stockage, 600);
-  if (error || !data) {
-    if (fenetre) fenetre.close();
-    return dessiner(true, "Impossible d'ouvrir le fichier : " + (error ? error.message : ""));
-  }
-  if (fenetre) fenetre.location = data.signedUrl; else location.href = data.signedUrl;
 }
 
 async function changerMatiere(id, matiereId) {

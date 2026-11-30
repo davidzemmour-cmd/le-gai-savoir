@@ -248,6 +248,106 @@ export async function renommerDocument(doc) {
   return nom;
 }
 
+// Visionneuse d'un document joint (photo ou PDF), dans l'application
+export const ICONE_OEIL =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+export function boutonVoir(d) {
+  return '<button type="button" class="renommer" data-voir-doc="' + d.id + '" aria-label="Voir ' + echapper(d.nom) + '" title="Voir">' +
+    ICONE_OEIL + "</button>";
+}
+
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
+let adresseVisionneuse = null;
+
+export async function voirDocument(doc) {
+  let d = document.getElementById("dlgVisionneuse");
+  if (!d) {
+    d = document.createElement("dialog");
+    d.id = "dlgVisionneuse";
+    d.className = "visionneuse";
+    document.body.appendChild(d);
+    d.addEventListener("close", () => {
+      if (adresseVisionneuse) URL.revokeObjectURL(adresseVisionneuse);
+      adresseVisionneuse = null;
+      d.innerHTML = "";
+    });
+  }
+  const aTexte = doc.statut === "lu" && doc.texte_extrait;
+  d.innerHTML =
+    '<header class="barre-visionneuse">' +
+    '<span class="titre">' + echapper(doc.nom) + "</span>" +
+    '<button type="button" class="bouton petit" id="btnVisZoom" hidden>Zoom +</button>' +
+    (aTexte ? '<button type="button" class="bouton petit" id="btnVisTexte">Texte lu</button>' : "") +
+    '<button type="button" class="bouton petit plein" id="btnVisFermer">Fermer</button></header>' +
+    '<div class="corps-visionneuse" id="corpsVisionneuse"><p class="attente">Ouverture du document…</p></div>';
+  if (!d.open) d.showModal();
+  d.querySelector("#btnVisFermer").addEventListener("click", () => d.close());
+  const corps = d.querySelector("#corpsVisionneuse");
+
+  let original = "";
+  d.querySelector("#btnVisTexte")?.addEventListener("click", (e) => {
+    const bouton = e.currentTarget;
+    if (bouton.dataset.texte === "1") {
+      corps.innerHTML = original; bouton.dataset.texte = ""; bouton.textContent = "Texte lu";
+      brancherZoom();
+    } else {
+      original = corps.innerHTML;
+      corps.innerHTML = '<pre class="texte-visionneuse">' + echapper(doc.texte_extrait) + "</pre>";
+      bouton.dataset.texte = "1"; bouton.textContent = "Document";
+      d.querySelector("#btnVisZoom").hidden = true;
+    }
+  });
+
+  const brancherZoom = () => {
+    const zoom = d.querySelector("#btnVisZoom");
+    const zoomable = corps.querySelector("img, canvas");
+    zoom.hidden = !zoomable;
+    if (!zoomable) return;
+    zoom.textContent = corps.classList.contains("grand") ? "Zoom −" : "Zoom +";
+    zoom.onclick = () => {
+      const grand = corps.classList.toggle("grand");
+      zoom.textContent = grand ? "Zoom −" : "Zoom +";
+    };
+  };
+
+  try {
+    const { data: blob, error } = await etat.supabase.storage.from("documents").download(doc.chemin_stockage);
+    if (error || !blob) throw error || new Error("fichier introuvable");
+    const type = blob.type || doc.type_fichier || "";
+    if (/pdf/i.test(type) || /\.pdf$/i.test(doc.nom)) {
+      const pdfjs = await import(PDFJS + "pdf.min.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+      corps.innerHTML = "";
+      corps.classList.remove("grand");
+      const largeur = Math.min(corps.clientWidth - 16, 900);
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        // Rendu deux fois plus fin que l'ecran, pour rester net en zoom
+        const vue = page.getViewport({ scale: (largeur / base.width) * Math.min(3, 2 * (window.devicePixelRatio || 1)) });
+        const toile = document.createElement("canvas");
+        toile.width = vue.width; toile.height = vue.height;
+        toile.className = "page-pdf";
+        toile.style.width = largeur + "px";
+        corps.appendChild(toile);
+        if (n === 1) brancherZoom();
+        await page.render({ canvasContext: toile.getContext("2d"), viewport: vue }).promise;
+        if (!d.open) return;
+      }
+    } else {
+      corps.classList.remove("grand");
+      adresseVisionneuse = URL.createObjectURL(blob);
+      corps.innerHTML = '<img src="' + adresseVisionneuse + '" alt="' + echapper(doc.nom) + '">';
+      brancherZoom();
+    }
+  } catch (e) {
+    corps.innerHTML = '<div class="message erreur">Le document n\'a pas pu être affiché : ' + echapper(e?.message ?? String(e)) + "</div>";
+  }
+}
+
 // ---------------------------------------------------------------------
 // Messagerie : compteur de messages non lus et arrivee en direct
 // ---------------------------------------------------------------------

@@ -6,7 +6,7 @@
 // =====================================================================
 
 import { echapper, icone } from "../outils.js";
-import { etat, chargerMatieres, appelerFonction, garderEcranAllume, preparerFichier, boutonRenommer, renommerDocument } from "../commun.js";
+import { etat, chargerMatieres, appelerFonction, garderEcranAllume, preparerFichier, boutonRenommer, renommerDocument, boutonVoir, voirDocument } from "../commun.js";
 import { prendrePhotos } from "../camera.js";
 import { jourLocal } from "./reviser.js";
 
@@ -114,7 +114,7 @@ export async function ouvrirProposer(options = {}) {
   const enLecture = new Map(); // id provisoire -> nom
   const chargerDocs = async () => {
     const enfantId = d.querySelector("#cmbEnfant").value;
-    const { data } = await etat.supabase.from("documents").select("id, nom, statut, profil_id, matiere_id, date_creation")
+    const { data } = await etat.supabase.from("documents").select("id, nom, statut, profil_id, matiere_id, chemin_stockage, type_fichier, texte_extrait, date_creation")
       .in("profil_id", [etat.profil.id, enfantId]).order("date_creation", { ascending: false }).limit(40);
     docs = data ?? [];
     for (const id of [...coches]) if (!docs.some((x) => x.id === id)) coches.delete(id);
@@ -129,10 +129,14 @@ export async function ouvrirProposer(options = {}) {
         (coches.has(x.id) ? " checked" : "") + (lu ? "" : " disabled") + ">" +
         '<label for="dp_' + x.id + '"><span class="nom">' + echapper(x.nom) + "</span>" +
         '<span class="etat ' + (lu ? "ok" : "ko") + '">' + (x.profil_id === etat.profil.id ? "à vous" : "de " + echapper(enfant ? enfant.prenom : "l'enfant")) +
-        (lu ? "" : " · non lu") + "</span></label>" + boutonRenommer(x) + "</div>");
+        (lu ? "" : " · non lu") + "</span></label>" + boutonVoir(x) + boutonRenommer(x) + "</div>");
     }
     d.querySelector("#lstDocsProp").innerHTML = lignes.join("") || '<p class="aide">Aucun document pour l\'instant.</p>';
     d.querySelector("#grpModeProp").hidden = coches.size === 0;
+    d.querySelectorAll("[data-voir-doc]").forEach((b) => b.addEventListener("click", () => {
+      const x = docs.find((y) => y.id === b.dataset.voirDoc);
+      if (x) voirDocument(x);
+    }));
     d.querySelectorAll("[data-renommer]").forEach((b) => b.addEventListener("click", async () => {
       const x = docs.find((y) => y.id === b.dataset.renommer);
       if (x && await renommerDocument(x)) dessinerDocs();
