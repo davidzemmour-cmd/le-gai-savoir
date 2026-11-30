@@ -107,6 +107,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
       : '<button type="submit" class="bouton plein grand-bouton rouge-plein" id="btnRendre">Rendre ma copie</button>') +
     '<button type="button" class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Copie papier à imprimer</button>" +
     (etat.profil.est_parent ? '<button type="button" class="bouton rouge" data-action="corrige-parent">' + ICONE_IMPRIMER + "Corrigé (parents)</button>" : "") +
+    (etat.profil.est_parent ? '<button type="button" class="bouton ocre" data-action="note-papier">Saisir la note (copie papier)</button>' : "") +
     boutonMessage() +
     "</div>" +
     "</form></article>" +
@@ -116,6 +117,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
 
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => afficherCopiePapier(c, questions));
   document.querySelector('[data-action="corrige-parent"]')?.addEventListener("click", () => afficherCorrigeParent(c));
+  document.querySelector('[data-action="note-papier"]')?.addEventListener("click", () => afficherSaisiePapier(c, enTete));
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
   gererTravailPropose("controle", c);
   if (lectureSeule) {
@@ -264,6 +266,7 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
     '<article class="document-imprimable controle copie-corrigee">' +
     enTete +
     '<div class="note-finale">' + nombre(r.note_sur_20) + "<span> / 20</span></div>" +
+    (c.sur_papier ? '<p class="mention-papier">Contrôle fait sur papier, note saisie par un parent.</p>' : "") +
     bilanHtml(r.bilan_par_notion) +
     corrections.map((q) => {
       const ok = classeNote(q.points_obtenus, q.points);
@@ -447,7 +450,7 @@ async function afficherCorrigeParent(c) {
     "<li><b>ESSENTIEL</b> : environ un élément attendu par point. Accordez le point si l'idée est juste, même formulée avec ses mots.</li>" +
     "<li><b>BONUS</b> : jamais exigé ; il peut compenser un oubli, sans dépasser le total de la question.</li>" +
     "<li>Tenez compte du niveau (" + echapper(libelleNiveau(c.niveau)) + ") : on attend des phrases simples et justes, pas une dissertation.</li>" +
-    "<li>Une fois corrigée, saisissez la note dans l'Espace parents pour qu'elle compte dans le suivi.</li>" +
+    "<li>Une fois la copie corrigée, revenez sur le contrôle et touchez « Saisir la note (copie papier) » pour qu'elle compte dans le suivi.</li>" +
     "</ul></section></article>";
 
   miseEnPage("apprendre", html);
@@ -458,4 +461,111 @@ async function afficherCorrigeParent(c) {
     ecranControle(c.id);
   });
   window.addEventListener("hashchange", () => document.body.classList.remove("mode-papier"), { once: true });
+}
+
+// ---------------------------------------------------------------------
+// Saisie de la note d'une copie papier par un parent (script 19)
+// ---------------------------------------------------------------------
+
+async function afficherSaisiePapier(c, enTete) {
+  const { data: qs, error } = await etat.supabase.rpc("corrige_parent", { p_controle: c.id });
+  if (error) {
+    return alert(/function|does not exist|schema cache/i.test(error.message)
+      ? "Le corrigé parents n'est pas encore installé : exécutez le script 18 dans Supabase." : error.message);
+  }
+  const questions = Array.isArray(qs) ? qs : [];
+  const total = questions.reduce((s, q) => s + Number(q.points), 0);
+  const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
+  const prenom = eleve ? eleve.prenom : "l'élève";
+
+  const html =
+    entete("Note de la copie papier", "#/controle/" + c.id) +
+    '<article class="document-imprimable controle saisie-papier">' + enTete +
+    '<p class="aide">Reportez les points obtenus par <b>' + echapper(prenom) + "</b> sur sa copie papier. " +
+    "La note comptera dans son suivi comme un contrôle fait à l'écran.</p>" +
+    '<form id="formNotePapier" novalidate>' +
+    questions.map((q) => {
+      const max = Number(q.points);
+      const zone = q.type === "qcm"
+        ? '<div class="corrige-ligne"><b>Bonne réponse :</b> ' + echapper(q.bonne_reponse) + "</div>" +
+          '<div class="choix-juste-faux">' +
+          '<label class="choix"><input type="radio" name="p_' + q.id + '" value="' + max + '"><span>Juste</span></label>' +
+          '<label class="choix"><input type="radio" name="p_' + q.id + '" value="0"><span>Faux</span></label></div>'
+        : '<details class="corrige-replie"><summary>Voir le corrigé</summary><div class="corrige">' + corrigeHtml(q.bonne_reponse) + "</div></details>" +
+          '<label class="saisie-points">Points obtenus <input type="text" inputmode="decimal" autocomplete="off" data-max="' + max +
+          '" name="p_' + q.id + '" placeholder="0"> / ' + nombre(max) + "</label>";
+      return '<section class="question-controle">' +
+        '<div class="entete-question"><span class="numero">' + q.ordre + ".</span>" +
+        '<span class="points">' + nombre(max) + " pt" + (max > 1 ? "s" : "") + "</span></div>" +
+        '<p class="enonce">' + echapper(q.enonce) + "</p>" + zone + "</section>";
+    }).join("") +
+    '<div class="note-finale" id="totalPapier">0<span> / ' + nombre(total) + "</span></div>" +
+    '<div class="message erreur" id="msgNotePapier" hidden></div>' +
+    '<div class="barre-actions">' +
+    '<button type="submit" class="bouton plein grand-bouton" id="btnEnregistrerNote">Enregistrer la note</button>' +
+    '<button type="button" class="bouton" id="btnAnnulerNote">Annuler</button></div>' +
+    "</form></article>";
+
+  miseEnPage("apprendre", html);
+  const form = document.getElementById("formNotePapier");
+  const msg = document.getElementById("msgNotePapier");
+  document.querySelector(".entete-ecran .retour")?.addEventListener("click", (e) => { e.preventDefault(); ecranControle(c.id); });
+
+  const lire = () => {
+    const points = {};
+    const manquantes = [];
+    for (const q of questions) {
+      const max = Number(q.points);
+      let v = null;
+      if (q.type === "qcm") {
+        const coche = form.querySelector('input[name="p_' + q.id + '"]:checked');
+        if (coche) v = Number(coche.value);
+      } else {
+        const champ = form.querySelector('input[name="p_' + q.id + '"]');
+        const brut = champ.value.trim().replace(",", ".");
+        if (brut !== "") v = Math.max(0, Math.min(max, Number(brut) || 0));
+      }
+      if (v === null) manquantes.push(q.ordre);
+      points[q.id] = v ?? 0;
+    }
+    return { points, manquantes };
+  };
+
+  const majTotal = () => {
+    msg.hidden = true;
+    const { points } = lire();
+    const somme = Object.values(points).reduce((s, x) => s + x, 0);
+    document.getElementById("totalPapier").innerHTML = nombre(somme) + "<span> / " + nombre(total) + "</span>";
+  };
+  form.addEventListener("input", majTotal);
+  form.addEventListener("change", majTotal);
+  document.getElementById("btnAnnulerNote").addEventListener("click", () => ecranControle(c.id));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    msg.hidden = true;
+    const { points, manquantes } = lire();
+    if (manquantes.length) {
+      msg.textContent = "Il manque les points " + (manquantes.length > 1 ? "des questions " : "de la question ") + manquantes.join(", ") +
+        ". Pour une question sans point, cochez « Faux » ou saisissez 0.";
+      msg.hidden = false;
+      return;
+    }
+    const somme = Object.values(points).reduce((s, x) => s + x, 0);
+    if (!confirm("Enregistrer la note de " + prenom + " : " + nombre(somme) + " / " + nombre(total) + " ?\nLe contrôle sera marqué comme terminé.")) return;
+    const bouton = document.getElementById("btnEnregistrerNote");
+    bouton.disabled = true;
+    bouton.textContent = "Enregistrement…";
+    const { error: es } = await etat.supabase.rpc("saisir_note_papier", { p_controle: c.id, p_points: points });
+    if (es) {
+      bouton.disabled = false;
+      bouton.textContent = "Enregistrer la note";
+      msg.textContent = /function|does not exist|schema cache/i.test(es.message)
+        ? "La saisie de note n'est pas encore installée : exécutez le script 19 dans Supabase." : "Enregistrement impossible : " + es.message;
+      msg.hidden = false;
+      return;
+    }
+    effacerBrouillon(c.id);
+    ecranControle(c.id);
+  });
 }

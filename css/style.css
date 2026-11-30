@@ -834,3 +834,13 @@ dialog.camera.eclair video { opacity: 0.3; }
   .texte-cours h2, .texte-cours h3, .rubrique h2 { break-after: avoid; }
   .rubrique, .post-it { break-inside: avoid; }
 }
+
+/* ---------- Saisie de la note d'une copie papier ---------- */
+.choix-juste-faux { display: flex; gap: 10px; margin-top: 8px; }
+.choix-juste-faux .choix { flex: 1; justify-content: center; }
+.choix-juste-faux .choix:has(input[value="0"]:checked) { border-color: var(--rouge, #CD3C14); }
+.choix-juste-faux .choix:has(input:not([value="0"]):checked) { border-color: var(--vert); }
+.saisie-points { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 700; }
+.saisie-points input { width: 90px; min-height: 44px; font-size: 18px; text-align: center; border: 2px solid var(--bordure); border-radius: 10px; }
+.corrige-replie summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
+.mention-papier { text-align: center; font-size: 14px; color: var(--ocre-fonce); margin: -4px 0 12px; }
