@@ -4,7 +4,7 @@
 
 import { echapper } from "../outils.js";
 import { etat, miseEnPage, ecranAttente, ecranErreur, libelleNiveau } from "../commun.js";
-import { chargerParcours, ligneElement, ligneNotion, brancherReviser } from "./parcours.js";
+import { chargerParcours, ligneSupprimable, ligneNotion, brancherReviser, brancherSuppression } from "./parcours.js";
 import { etatRevisions, jourLocal } from "./reviser.js";
 import { blocTravauxProposes, ouvrirProposer } from "./proposer.js";
 
@@ -129,16 +129,17 @@ async function afficherMembre() {
     blocRevisions(m, rev) +
 
     '<section class="bloc-parcours"><h2>Contrôles</h2>' +
-    (controles.length ? '<div class="liste-elements">' + controles.slice(0, 15).map(ligneElement).join("") + "</div>"
+    (controles.length ? '<div class="liste-elements">' + controles.slice(0, 15).map(ligneSupprimable).join("") + "</div>"
       : '<p class="aide">Aucun contrôle pour l\'instant.</p>') + "</section>" +
 
     '<section class="bloc-parcours"><h2>Leçons et fiches</h2>' +
-    (autres.length ? '<div class="liste-elements">' + autres.slice(0, 15).map(ligneElement).join("") + "</div>"
+    (autres.length ? '<div class="liste-elements">' + autres.slice(0, 15).map(ligneSupprimable).join("") + "</div>"
       : '<p class="aide">Aucune leçon ni fiche pour l\'instant.</p>') + "</section>";
 
   miseEnPage("parents", html, { garderDefilement: true });
   brancherOnglets();
   brancherReviser(estMoi ? undefined : m.niveau);
+  brancherSuppression(estMoi ? "" : m.prenom, () => afficherMembre());
   document.querySelectorAll("[data-proposer]").forEach((b) => b.addEventListener("click", () => ouvrirProposer({ enfantId: b.dataset.proposer })));
 }
 

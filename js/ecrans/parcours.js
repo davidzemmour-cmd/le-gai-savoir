@@ -107,6 +107,36 @@ export function ligneElement(e) {
     droite + "</a>";
 }
 
+// Ligne avec corbeille (parents seulement, script 20)
+export function ligneSupprimable(e) {
+  if (!etat.profil.est_parent) return ligneElement(e);
+  return '<div class="ligne-supprimable">' + ligneElement(e) +
+    '<button type="button" class="supprimer" data-suppr-type="' + e.type + '" data-suppr-id="' + e.id + '" data-suppr-theme="' + echapper(e.theme) +
+    '" aria-label="Supprimer ' + echapper(e.theme) + '" title="Supprimer">' +
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+    'stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>';
+}
+
+export function brancherSuppression(prenom, apres) {
+  document.querySelectorAll("[data-suppr-id]").forEach((b) => b.addEventListener("click", async () => {
+    const nature = { lecon: "la leçon", fiche: "la fiche", controle: "le contrôle" }[b.dataset.supprType];
+    const consequences = b.dataset.supprType === "controle"
+      ? "La note, les réponses et les cartes de révision liées seront effacées ; la moyenne sera recalculée."
+      : "Toutes ses versions et les cartes de révision liées seront effacées.";
+    if (!confirm("Supprimer définitivement " + nature + " « " + b.dataset.supprTheme + " »" + (prenom ? " de " + prenom : "") + " ?\n\n" +
+      consequences + "\nImpossible de revenir en arrière.")) return;
+    b.disabled = true;
+    const { error } = await etat.supabase.rpc("supprimer_travail", { p_type: b.dataset.supprType, p_id: b.dataset.supprId });
+    if (error) {
+      b.disabled = false;
+      return alert(/function|does not exist|schema cache/i.test(error.message)
+        ? "La suppression n'est pas encore installée : exécutez le script 20 dans Supabase."
+        : "Suppression impossible : " + error.message);
+    }
+    apres();
+  }));
+}
+
 export function ligneNotion(n, libelleBouton = "Réviser") {
   return '<div class="notion-a-revoir">' +
     '<div class="texte"><span class="titre">' + echapper(n.notion) + "</span>" +
@@ -198,7 +228,7 @@ function dessiner(d, garderDefilement = false) {
       : "") +
     "</div>" +
     (visibles.length
-      ? '<div class="liste-elements">' + visibles.map(ligneElement).join("") + "</div>"
+      ? '<div class="liste-elements">' + visibles.map(ligneSupprimable).join("") + "</div>"
       : '<div class="carte pointillee">' + (d.elements.length
         ? "Rien ne correspond à ce filtre."
         : 'Vous n\'avez encore rien préparé. <a href="#/apprendre">Commencez par une leçon !</a>') + "</div>") +
@@ -213,4 +243,7 @@ function dessiner(d, garderDefilement = false) {
   }));
   document.getElementById("cmbFiltreMatiere")?.addEventListener("change", (e) => { filtres.matiere = e.target.value; dessiner(d, true); });
   brancherReviser();
+  brancherSuppression("", async () => {
+    try { dessiner(await chargerParcours(), true); } catch (e) { ecranErreur("parcours", "Parcours indisponible", e.message); }
+  });
 }

@@ -863,3 +863,9 @@ dialog.camera.eclair video { opacity: 0.3; }
 .corps-visionneuse .page-pdf { background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.4); max-width: 100%; height: auto !important; }
 .corps-visionneuse .attente { color: #E5E7EB; margin-top: 40px; }
 .texte-visionneuse { white-space: pre-wrap; font-family: inherit; font-size: 15px; line-height: 1.5; background: #FFFFFF; color: #1F2937; padding: 16px; border-radius: 8px; width: 100%; max-width: 820px; margin: 0; }
+
+/* ---------- Suppression d'un travail (parents) ---------- */
+.ligne-supprimable { display: flex; align-items: center; gap: 4px; }
+.ligne-supprimable .element { flex: 1; min-width: 0; }
+.ligne-supprimable .supprimer { width: 40px; height: 44px; border: none; background: transparent; color: var(--rouge-fonce); cursor: pointer; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.ligne-supprimable .supprimer:hover { background: #FEF2F2; }
