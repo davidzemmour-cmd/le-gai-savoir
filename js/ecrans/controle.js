@@ -106,6 +106,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
       ? '<div class="message info">Ce contrôle n\'a pas encore été rendu : vous voyez le sujet, sans les réponses.</div>'
       : '<button type="submit" class="bouton plein grand-bouton rouge-plein" id="btnRendre">Rendre ma copie</button>') +
     '<button type="button" class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Copie papier à imprimer</button>" +
+    (etat.profil.est_parent ? '<button type="button" class="bouton rouge" data-action="corrige-parent">' + ICONE_IMPRIMER + "Corrigé (parents)</button>" : "") +
     boutonMessage() +
     "</div>" +
     "</form></article>" +
@@ -114,6 +115,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
   miseEnPage("apprendre", html);
 
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => afficherCopiePapier(c, questions));
+  document.querySelector('[data-action="corrige-parent"]')?.addEventListener("click", () => afficherCorrigeParent(c));
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
   gererTravailPropose("controle", c);
   if (lectureSeule) {
@@ -388,6 +390,70 @@ async function afficherCopiePapier(c, questions) {
   document.body.classList.add("mode-papier");
   document.getElementById("btnImprimerPapier").addEventListener("click", () => window.print());
   document.getElementById("btnRetourCopie").addEventListener("click", () => {
+    document.body.classList.remove("mode-papier");
+    ecranControle(c.id);
+  });
+  window.addEventListener("hashchange", () => document.body.classList.remove("mode-papier"), { once: true });
+}
+
+// ---------------------------------------------------------------------
+// Corrige reserve aux parents (script 18), imprimable avant la copie
+// ---------------------------------------------------------------------
+
+async function afficherCorrigeParent(c) {
+  const { data: qs, error } = await etat.supabase.rpc("corrige_parent", { p_controle: c.id });
+  if (error) {
+    return alert(/function|does not exist|schema cache/i.test(error.message)
+      ? "Le corrigé parents n'est pas encore installé : exécutez le script 18 dans Supabase." : error.message);
+  }
+  const questions = Array.isArray(qs) ? qs : [];
+  const matiere = await libelleMatiere(c.matiere_id);
+  const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
+  const qcm = questions.filter((q) => q.type === "qcm");
+  const redigees = questions.filter((q) => q.type !== "qcm");
+  const pts = (n) => nombre(n) + " pt" + (Number(n) > 1 ? "s" : "");
+  const lettre = (q) => {
+    const i = (q.choix ?? []).indexOf(q.bonne_reponse);
+    return i >= 0 ? String.fromCharCode(65 + i) + " · " : "";
+  };
+
+  const html =
+    '<div class="barre-actions ne-pas-imprimer">' +
+    '<button class="bouton plein" id="btnImprimerCorrige">' + ICONE_IMPRIMER + "Imprimer</button>" +
+    '<button class="bouton" id="btnRetourCorrige">Retour au contrôle</button></div>' +
+    '<p class="aide ne-pas-imprimer">Corrigé réservé aux parents : ne le laissez pas à portée de l\'enfant avant qu\'il ait fait le contrôle.</p>' +
+    '<article class="copie-papier corrige-parent">' +
+    '<div class="tampon-parents">Réservé aux parents</div>' +
+    '<header class="entete-papier"><div>' +
+    '<div class="marque-papier">Le Gai Savoir · corrigé</div>' +
+    '<h1 class="titre-papier">Contrôle de ' + echapper(matiere.toLowerCase()) + "</h1>" +
+    '<div class="sous-titre-papier">' + echapper(c.theme) + " · " + echapper(libelleNiveau(c.niveau)) +
+    (eleve ? " · pour " + echapper(eleve.prenom) : "") + "</div></div></header>" +
+    (qcm.length
+      ? '<section class="partie-papier"><h2>QCM — bonnes réponses</h2><table class="tableau-qcm">' +
+        "<thead><tr><th>N°</th><th>Bonne réponse</th><th>Notion</th><th>Points</th></tr></thead><tbody>" +
+        qcm.map((q) => "<tr><td>" + q.ordre + "</td><td><b>" + lettre(q) + echapper(q.bonne_reponse) + "</b></td><td>" +
+          echapper(q.notion || "") + "</td><td>" + pts(q.points) + "</td></tr>").join("") +
+        "</tbody></table><p class=\"aide\">Les lettres A, B, C, D suivent l'ordre des choix sur la copie.</p></section>"
+      : "") +
+    (redigees.length
+      ? '<section class="partie-papier"><h2>Questions rédigées — corrigé et barème</h2>' +
+        redigees.map((q) => '<div class="question-papier"><p><b>' + q.ordre + ".</b> " + echapper(q.enonce) +
+          " <small>(" + pts(q.points) + (q.notion ? " · " + echapper(q.notion) : "") + ")</small></p>" +
+          '<div class="corrige">' + corrigeHtml(q.bonne_reponse) + "</div></div>").join("") +
+        "</section>"
+      : "") +
+    '<section class="conseils-correction"><h2>Conseils de correction</h2><ul>' +
+    "<li><b>ESSENTIEL</b> : environ un élément attendu par point. Accordez le point si l'idée est juste, même formulée avec ses mots.</li>" +
+    "<li><b>BONUS</b> : jamais exigé ; il peut compenser un oubli, sans dépasser le total de la question.</li>" +
+    "<li>Tenez compte du niveau (" + echapper(libelleNiveau(c.niveau)) + ") : on attend des phrases simples et justes, pas une dissertation.</li>" +
+    "<li>Une fois corrigée, saisissez la note dans l'Espace parents pour qu'elle compte dans le suivi.</li>" +
+    "</ul></section></article>";
+
+  miseEnPage("apprendre", html);
+  document.body.classList.add("mode-papier");
+  document.getElementById("btnImprimerCorrige").addEventListener("click", () => window.print());
+  document.getElementById("btnRetourCorrige").addEventListener("click", () => {
     document.body.classList.remove("mode-papier");
     ecranControle(c.id);
   });

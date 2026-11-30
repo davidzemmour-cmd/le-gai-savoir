@@ -804,6 +804,17 @@ dialog.camera.eclair video { opacity: 0.3; }
   .entete-papier { flex-direction: column; }
 }
 
+
+.corrige-parent { position: relative; }
+.tampon-parents { position: absolute; top: 28px; right: 40px; transform: rotate(-8deg); border: 3px solid var(--rouge-fonce); color: var(--rouge-fonce); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 12px; border-radius: 6px; font-size: 14px; }
+.tableau-qcm { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tableau-qcm th, .tableau-qcm td { border: 1px solid #9CA3AF; padding: 4px 8px; text-align: left; }
+.tableau-qcm th { background: #F3F4F6; }
+.conseils-correction { border: 1px solid #D1D5DB; padding: 8px 14px; margin-top: 16px; font-size: 13px; break-inside: avoid; }
+.conseils-correction h2 { font-size: 15px; margin: 4px 0; }
+.conseils-correction ul { margin: 4px 0; padding-left: 18px; }
+@media print { .tampon-parents, .tableau-qcm th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
 /* ---------- Impression : on ne garde que le contenu ---------- */
 
 @media print {
