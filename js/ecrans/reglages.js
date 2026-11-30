@@ -53,7 +53,7 @@ function dessiner(garderDefilement = false) {
 
   const famille =
     '<section class="bloc-reglage"><h2>La famille</h2>' +
-    '<p class="aide">Changez la classe d\'un enfant à la rentrée. S\'il redouble, ne changez rien : ses cours sont conservés.</p>' +
+    '<p class="aide">Alertes email : chaque parent reçoit un email quand un enfant termine un contrôle (note et notions à revoir). Changez la classe d\'un enfant à la rentrée. S\'il redouble, ne changez rien : ses cours sont conservés.</p>' +
     d.profils.filter((p) => p.actif).map((p) =>
       '<div class="ligne-reglage membre">' +
       '<div class="texte"><b>' + echapper(p.prenom) + "</b>" +
@@ -69,6 +69,7 @@ function dessiner(garderDefilement = false) {
       NIVEAUX.map((n) => '<option value="' + n + '"' + (p.niveau === n ? " selected" : "") + ">" + (n === "adulte" ? "Adulte" : n) + "</option>").join("") +
       "</select>" +
       interrupteur('data-controles="' + p.id + '"', p.controles_actifs, "Contrôles") +
+      (p.est_parent ? interrupteur('data-alertes="' + p.id + '"', p.alertes_email !== false, "Alertes email") : "") +
       "</div>" +
       (p.est_apprenant
         ? '<div class="commandes revisions-membre">' +
@@ -179,6 +180,8 @@ function brancher() {
     majMembre(c.dataset.revisions, { revisions_actives: c.checked }, (p) => "Révisions " + (c.checked ? "activées" : "désactivées") + " pour " + p.prenom + ".")));
   tous("[data-cartes-jour]", (sel) => sel.addEventListener("change", () =>
     majMembre(sel.dataset.cartesJour, { cartes_par_jour: Number(sel.value) }, (p) => p.prenom + " : " + sel.value + " cartes par jour.")));
+  tous("[data-alertes]", (c) => c.addEventListener("change", () =>
+    majMembre(c.dataset.alertes, { alertes_email: c.checked }, (p) => "Alertes email " + (c.checked ? "activées" : "désactivées") + " pour " + p.prenom + ".")));
   tous("[data-culture]", (c) => c.addEventListener("change", () =>
     majMembre(c.dataset.culture, { culture_generale: c.checked }, (p) => "Culture générale " + (c.checked ? "activée" : "désactivée") + " pour " + p.prenom + ".")));
 
