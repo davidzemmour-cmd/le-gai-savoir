@@ -6,7 +6,7 @@
 // =====================================================================
 
 import { echapper, icone } from "../outils.js";
-import { etat, chargerMatieres, appelerFonction, garderEcranAllume, preparerFichier } from "../commun.js";
+import { etat, chargerMatieres, appelerFonction, garderEcranAllume, preparerFichier, boutonRenommer, renommerDocument } from "../commun.js";
 import { prendrePhotos } from "../camera.js";
 import { jourLocal } from "./reviser.js";
 
@@ -129,10 +129,14 @@ export async function ouvrirProposer(options = {}) {
         (coches.has(x.id) ? " checked" : "") + (lu ? "" : " disabled") + ">" +
         '<label for="dp_' + x.id + '"><span class="nom">' + echapper(x.nom) + "</span>" +
         '<span class="etat ' + (lu ? "ok" : "ko") + '">' + (x.profil_id === etat.profil.id ? "à vous" : "de " + echapper(enfant ? enfant.prenom : "l'enfant")) +
-        (lu ? "" : " · non lu") + "</span></label></div>");
+        (lu ? "" : " · non lu") + "</span></label>" + boutonRenommer(x) + "</div>");
     }
     d.querySelector("#lstDocsProp").innerHTML = lignes.join("") || '<p class="aide">Aucun document pour l\'instant.</p>';
     d.querySelector("#grpModeProp").hidden = coches.size === 0;
+    d.querySelectorAll("[data-renommer]").forEach((b) => b.addEventListener("click", async () => {
+      const x = docs.find((y) => y.id === b.dataset.renommer);
+      if (x && await renommerDocument(x)) dessinerDocs();
+    }));
     d.querySelectorAll("[data-doc-prop]").forEach((c) => c.addEventListener("change", () => {
       if (c.checked) coches.add(c.dataset.docProp); else coches.delete(c.dataset.docProp);
       d.querySelector("#grpModeProp").hidden = coches.size === 0;

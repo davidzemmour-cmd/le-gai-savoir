@@ -224,6 +224,30 @@ export async function preparerFichier(fichier) {
   return { blob: fichier, type, nom: fichier.name || "photo." + extension, extension: extension || "jpg" };
 }
 
+// Renommer un document joint (photo ou fichier) : renvoie le nouveau nom, ou null
+export const ICONE_CRAYON =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+
+export function boutonRenommer(d) {
+  return '<button type="button" class="renommer" data-renommer="' + d.id + '" aria-label="Renommer ' + echapper(d.nom) + '" title="Renommer">' +
+    ICONE_CRAYON + "</button>";
+}
+
+export async function renommerDocument(doc) {
+  const saisi = prompt("Nouveau nom du document :", doc.nom);
+  if (saisi === null) return null;
+  const nom = saisi.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!nom || nom === doc.nom) return null;
+  const { data, error } = await etat.supabase.from("documents").update({ nom }).eq("id", doc.id).select("id");
+  if (error || !data || !data.length) {
+    alert("Le nom n'a pas pu être changé" + (error ? " : " + error.message : "."));
+    return null;
+  }
+  doc.nom = nom;
+  return nom;
+}
+
 // ---------------------------------------------------------------------
 // Messagerie : compteur de messages non lus et arrivee en direct
 // ---------------------------------------------------------------------

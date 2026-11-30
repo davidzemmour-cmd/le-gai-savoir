@@ -4,7 +4,7 @@
 
 import { echapper } from "../outils.js";
 import { prendrePhotos } from "../camera.js";
-import { etat, miseEnPage, chargerMatieres, appelerFonction, ecranAttente, ecranErreur, preparerFichier } from "../commun.js";
+import { etat, miseEnPage, chargerMatieres, appelerFonction, ecranAttente, ecranErreur, preparerFichier, boutonRenommer, renommerDocument } from "../commun.js";
 
 let documents = [];
 let matieres = [];
@@ -110,6 +110,7 @@ function carteDocument(d, parId) {
     '<div class="texte"><span class="titre">' + echapper(d.nom) + "</span>" +
     '<span class="details">' + dateCourte(d.date_creation) + " · " + taille(d.taille_octets) + "</span>" +
     '<span class="etat ' + classeEtat + '">' + etatTexte + "</span></div>" +
+    boutonRenommer(d) +
     '<button type="button" class="supprimer" data-supprimer="' + d.id + '" aria-label="Supprimer ' + echapper(d.nom) + '">' +
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>' +
@@ -159,6 +160,10 @@ function brancher() {
   document.getElementById("filFichier").addEventListener("change", (e) => ajouter(e.target.files[0]));
 
   tous("[data-supprimer]", (b) => b.addEventListener("click", () => supprimer(b.dataset.supprimer)));
+  tous("[data-renommer]", (b) => b.addEventListener("click", async () => {
+    const d = documents.find((x) => x.id === b.dataset.renommer);
+    if (d && await renommerDocument(d)) dessiner(true);
+  }));
   tous("[data-voir]", (b) => b.addEventListener("click", () => {
     ouvert = ouvert === b.dataset.voir ? null : b.dataset.voir; dessiner(true);
   }));

@@ -345,7 +345,7 @@ button, input, select, textarea { font: inherit; }
 }
 .document input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--encre); flex-shrink: 0; }
 .document label { flex: 1; min-width: 0; display: flex; flex-direction: column; cursor: pointer; }
-.document .nom { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.document .nom { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .document .etat { font-size: 12px; font-weight: 700; color: var(--ocre); }
 .document .etat.ok { color: var(--vert); }
 .document .etat.ko { color: var(--rouge-fonce); }
@@ -543,7 +543,7 @@ button, input, select, textarea { font: inherit; }
 .ligne-cours { display: flex; align-items: center; gap: 12px; }
 .ligne-cours .pictogramme { color: var(--ocre-fonce); display: flex; flex-shrink: 0; }
 .ligne-cours .texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ligne-cours .titre { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-cours .titre { font-weight: 800; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ligne-cours .details { font-size: 13px; color: var(--texte-doux); }
 .ligne-cours .etat { font-size: 12px; font-weight: 700; color: var(--ocre); }
 .ligne-cours .etat.ok { color: var(--vert); }
@@ -844,3 +844,7 @@ dialog.camera.eclair video { opacity: 0.3; }
 .saisie-points input { width: 90px; min-height: 44px; font-size: 18px; text-align: center; border: 2px solid var(--bordure); border-radius: 10px; }
 .corrige-replie summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
 .mention-papier { text-align: center; font-size: 14px; color: var(--ocre-fonce); margin: -4px 0 12px; }
+
+/* ---------- Renommer un document joint ---------- */
+.renommer { width: 44px; height: 44px; border: none; background: transparent; color: var(--encre); cursor: pointer; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.renommer:hover { background: #EEF2FF; }
