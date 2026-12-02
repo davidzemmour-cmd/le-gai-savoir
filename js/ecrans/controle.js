@@ -181,6 +181,13 @@ async function rendre(c, enTete, questions) {
   } catch (e) {
     clearInterval(minuteur);
     libererEcran();
+    // La correction a pu aboutir côté serveur alors que la réponse s'est perdue
+    // (connexion coupée, téléphone en veille, double envoi) : on vérifie avant d'afficher l'erreur.
+    const { data: etatCtrl } = await etat.supabase.from("controles").select("statut").eq("id", c.id).maybeSingle();
+    if (etatCtrl && etatCtrl.statut === "termine") {
+      effacerBrouillon(c.id);
+      return ecranControle(c.id);
+    }
     sec.hidden = true;
     form.closest("article").hidden = false;
     const msg = document.getElementById("msgCopie");
