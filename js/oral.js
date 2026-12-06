@@ -67,7 +67,7 @@ function chercherVoix(langue, genre) {
 }
 
 export function voixChoisie() {
-  try { return localStorage.getItem(CLE_VOIX) || "auto"; } catch { return "auto"; }
+  try { return localStorage.getItem(CLE_VOIX) === "homme" ? "homme" : "femme"; } catch { return "femme"; }
 }
 function enregistrerVoix(v) {
   try { localStorage.setItem(CLE_VOIX, v); } catch { /* sans importance */ }
@@ -76,8 +76,8 @@ function enregistrerVoix(v) {
 // Voix a utiliser pour cette langue selon le choix ; null = laisser l'appareil choisir
 function trouverVoix(langue) {
   const choix = voixChoisie();
-  if (choix === "auto") return null;
-  return chercherVoix(langue, choix)?.voix ?? null;
+  const autre = choix === "femme" ? "homme" : "femme";
+  return (chercherVoix(langue, choix) ?? chercherVoix(langue, autre))?.voix ?? null;
 }
 
 // Quelles voix existent pour cette langue ? {femme, homme} = voix trouvee ou null
@@ -94,11 +94,12 @@ export function creerChoixVoix(langue) {
   const dessiner = () => {
     const dispo = voixDisponibles(langue);
     if (!dispo.femme && !dispo.homme) { boite.hidden = true; return; }
+    if (!dispo.femme || !dispo.homme) { boite.hidden = true; return; } // un seul genre disponible : rien a choisir
     boite.hidden = false;
     let actuel = voixChoisie();
-    if (actuel !== "auto" && !dispo[actuel]) actuel = "auto";
-    boite.innerHTML = '<span>Voix :</span>' + [["auto", "Automatique"], ["femme", "Femme" + (dispo.femmeAutreAccent ? " (autre accent)" : "")], ["homme", "Homme" + (dispo.hommeAutreAccent ? " (autre accent)" : "")]].map(([k, t]) =>
-      '<button type="button" data-v="' + k + '" class="' + (k === actuel ? "actif" : "") + '"' + (k !== "auto" && !dispo[k] ? " disabled" : "") + ">" + t + "</button>").join("");
+    if (!dispo[actuel]) actuel = actuel === "femme" ? "homme" : "femme";
+    boite.innerHTML = '<span>Voix :</span>' + [["femme", "Femme" + (dispo.femmeAutreAccent ? " (autre accent)" : "")], ["homme", "Homme" + (dispo.hommeAutreAccent ? " (autre accent)" : "")]].map(([k, t]) =>
+      '<button type="button" data-v="' + k + '" class="' + (k === actuel ? "actif" : "") + '"' + (!dispo[k] ? " disabled" : "") + ">" + t + "</button>").join("");
   };
   boite.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]");
