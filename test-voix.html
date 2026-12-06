@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test des voix - Le Gai Savoir</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:14px;background:#fffef8;color:#1e293b;line-height:1.4}
+h1{font-size:20px;margin:0 0 6px}
+.langue{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:12px 0}
+.langue h2{font-size:17px;margin:0 0 4px}
+.phrase{font-style:italic;margin:6px 0}
+button{font-size:16px;padding:10px 14px;border:2px solid #1e3a8a;background:#e0e7ff;color:#1e3a8a;border-radius:8px;margin:4px 6px 4px 0}
+.voix{font-size:13px;color:#475569;margin-top:6px}
+.ok{color:#166534;font-weight:700}.ko{color:#b91c1c;font-weight:700}
+</style></head><body>
+<h1>Test des voix de l'appareil</h1>
+<p>Appuyez sur chaque bouton « Écouter » et notez si la voix est compréhensible. Puis envoyez-moi le résultat.</p>
+<p id="etat"></p>
+<label>Vitesse : <input id="vitesse" type="range" min="0.5" max="1.2" step="0.1" value="0.9"></label>
+<div id="liste"></div>
+<script>
+const LANGUES = [
+  {nom:"Anglais", codes:["en-GB","en-US"], phrase:"The weather is nice today, and we are going to the market."},
+  {nom:"Espagnol", codes:["es-ES","es-MX"], phrase:"Hoy hace buen tiempo y vamos al mercado con mi madre."},
+  {nom:"Allemand", codes:["de-DE"], phrase:"Heute ist das Wetter schön und wir gehen auf den Markt."},
+  {nom:"Latin (prononcé avec une voix italienne)", codes:["it-IT"], phrase:"Gallia est omnis divisa in partes tres."},
+  {nom:"Grec (voix grecque moderne, prononciation approchée)", codes:["el-GR"], phrase:"Ο άνθρωπος είναι ζώον πολιτικόν."}
+];
+const synth = window.speechSynthesis;
+const etat = document.getElementById("etat"), liste = document.getElementById("liste");
+if (!synth) { etat.innerHTML = '<span class="ko">Cet appareil ne sait pas lire à voix haute dans le navigateur.</span>'; }
+function dessiner(){
+  const voix = synth ? synth.getVoices() : [];
+  etat.innerHTML = 'Voix trouvées : <b>' + voix.length + '</b>' + (voix.length ? "" : ' (patientez ou rechargez la page)');
+  liste.innerHTML = "";
+  for (const l of LANGUES) {
+    const trouvees = voix.filter(v => l.codes.some(c => v.lang.replace("_","-").toLowerCase().startsWith(c.toLowerCase().slice(0,2))));
+    const div = document.createElement("div"); div.className = "langue";
+    div.innerHTML = '<h2>' + l.nom + '</h2><div class="phrase">' + l.phrase + '</div>' +
+      (trouvees.length ? '<span class="ok">' + trouvees.length + ' voix disponible(s)</span>' : '<span class="ko">Aucune voix</span>');
+    if (trouvees.length) {
+      const b = document.createElement("button"); b.textContent = "Écouter";
+      b.onclick = () => lire(l.phrase, trouvees[0]);
+      div.appendChild(b);
+      const info = document.createElement("div"); info.className = "voix";
+      info.textContent = "Voix : " + trouvees.slice(0,4).map(v => v.name + " (" + v.lang + (v.localService ? ", sur l'appareil" : ", en ligne") + ")").join(" ; ");
+      div.appendChild(info);
+    }
+    liste.appendChild(div);
+  }
+}
+function lire(texte, voix){
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(texte);
+  u.voice = voix; u.lang = voix.lang; u.rate = Number(document.getElementById("vitesse").value);
+  synth.speak(u);
+}
+if (synth) { dessiner(); synth.onvoiceschanged = dessiner; }
+</script></body></html>
