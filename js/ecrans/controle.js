@@ -8,6 +8,7 @@ import {
   appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume, mentionRelecture,
 } from "../commun.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
+import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, htmlReponseEleve, htmlCorrige, libelleType } from "../exercices.js";
 
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
 const corrigesRecus = {};
@@ -42,7 +43,7 @@ export async function ecranControle(id) {
   if (error || !c) return ecranErreur("apprendre", "Contrôle introuvable", error ? error.message : "Ce contrôle n'existe pas ou ne vous est pas accessible.");
 
   const { data: questions, error: eq } = await sb
-    .from("questions").select("id, ordre, type, enonce, choix, points, illustration")
+    .from("questions").select("id, ordre, type, enonce, choix, donnees, points, illustration")
     .eq("controle_id", id).order("ordre");
   if (eq) return ecranErreur("apprendre", "Questions introuvables", eq.message);
 
@@ -99,12 +100,15 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
         zone = '<div class="choix-qcm">' + (q.choix ?? []).map((ch, i) =>
           '<label class="choix"><input type="radio" name="q_' + q.id + '" value="' + echapper(ch) + '"' +
           (brouillon[q.id] === ch ? " checked" : "") + '><span>' + echapper(ch) + "</span></label>").join("") + "</div>";
+      } else if (estStructure(q)) {
+        zone = htmlSaisie(q, brouillon[q.id]);
       } else {
         zone = '<textarea class="reponse-redigee" id="q_' + q.id + '" rows="6" placeholder="Votre réponse…">' +
           echapper(brouillon[q.id] ?? "") + "</textarea>";
       }
       return '<section class="question-controle">' +
         '<div class="entete-question"><span class="numero">' + q.ordre + ".</span>" +
+        (estStructure(q) ? '<span class="type-exo">' + libelleType(q.type) + "</span>" : "") +
         '<span class="points">' + nombre(q.points) + " pt" + (Number(q.points) > 1 ? "s" : "") + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         figure(q.illustration) + zone + "</section>";
@@ -129,8 +133,9 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
   document.querySelector('[data-action="note-papier"]')?.addEventListener("click", () => afficherSaisiePapier(c, enTete));
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
   gererTravailPropose("controle", c);
+  brancherExercices(document.getElementById("formCopie"), lectureSeule);
   if (lectureSeule) {
-    document.querySelectorAll("#formCopie input, #formCopie textarea").forEach((el) => { el.disabled = true; });
+    document.querySelectorAll("#formCopie input, #formCopie textarea, #formCopie select").forEach((el) => { el.disabled = true; });
     return;
   }
 
@@ -147,6 +152,8 @@ function lireReponses(questions) {
     if (q.type === "qcm") {
       const coche = document.querySelector('input[name="q_' + q.id + '"]:checked');
       valeurs[q.id] = coche ? coche.value : "";
+    } else if (estStructure(q)) {
+      valeurs[q.id] = lireSaisie(q);
     } else {
       const zone = document.getElementById("q_" + q.id);
       valeurs[q.id] = zone ? zone.value : "";
@@ -292,11 +299,15 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         figure(q.illustration) +
         '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +
-        (String(q.reponse_donnee ?? "").trim() ? echapper(q.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
+        (estStructure(q) ? htmlReponseEleve(q)
+          : String(q.reponse_donnee ?? "").trim() ? echapper(q.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
         (q.justification ? '<div class="remarque-prof">' + echapper(q.justification) + "</div>" : "") +
-        '<div class="corrige"><div class="corrige-entete">' + (q.type === "qcm" ? "Bonne réponse" : "Corrigé") + "</div>" +
-        (q.type === "qcm" ? '<div class="corrige-ligne">' + echapper(q.bonne_reponse) + "</div>" : corrigeHtml(q.bonne_reponse)) +
-        "</div></section>";
+        (estStructure(q)
+          ? '<div class="corrige">' + htmlCorrige(q) + "</div>"
+          : '<div class="corrige"><div class="corrige-entete">' + (q.type === "qcm" ? "Bonne réponse" : "Corrigé") + "</div>" +
+            (q.type === "qcm" ? '<div class="corrige-ligne">' + echapper(q.bonne_reponse) + "</div>" : corrigeHtml(q.bonne_reponse)) +
+            "</div>") +
+        "</section>";
     }).join("") +
     "</article>" +
     boutonsSuite(c) +
@@ -332,7 +343,8 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
         '<span class="points obtenus">' + nombre(r.points_obtenus ?? 0) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +
-        (String(r.reponse_donnee ?? "").trim() ? echapper(r.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
+        (estStructure(q) ? htmlReponseEleve({ ...q, reponse_donnee: r.reponse_donnee })
+          : String(r.reponse_donnee ?? "").trim() ? echapper(r.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
         (r.justification_correction ? '<div class="remarque-prof">' + echapper(r.justification_correction) + "</div>" : "") +
         "</section>";
     }).join("") +
@@ -355,7 +367,8 @@ async function afficherCopiePapier(c, questions) {
   const matiere = await libelleMatiere(c.matiere_id);
   const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
   const qcm = questions.filter((q) => q.type === "qcm");
-  const redigees = questions.filter((q) => q.type !== "qcm");
+  const redigees = questions.filter((q) => q.type === "redaction");
+  const exos = questions.filter((q) => estStructure(q));
   const somme = (liste) => liste.reduce((t, q) => t + Number(q.points), 0);
   const pts = (n) => nombre(n) + " point" + (Number(n) > 1 ? "s" : "");
   const ptsQcm = qcm.length ? Number(qcm[0].points) : 0;
@@ -363,9 +376,10 @@ async function afficherCopiePapier(c, questions) {
 
   const bareme = [
     qcm.length ? "QCM " + (memePoints ? qcm.length + " × " + pts(ptsQcm) : pts(somme(qcm))) : "",
+    exos.length ? "exercices " + exos.map((q) => nombre(q.points)).join(" + ") + " points" : "",
     redigees.length ? "questions rédigées " + redigees.map((q) => nombre(q.points)).join(" + ") + " points" : "",
   ].filter(Boolean).join(" · ");
-  const duree = Math.max(15, Math.round((questions.length * 3 + somme(redigees) * 2) / 5) * 5);
+  const duree = Math.max(15, Math.round((questions.length * 3 + somme(redigees) * 2 + somme(exos)) / 5) * 5);
 
   const html =
     '<div class="barre-actions ne-pas-imprimer">' +
@@ -392,8 +406,14 @@ async function afficherCopiePapier(c, questions) {
           '<div class="choix-papier">' + (q.choix ?? []).map((ch) => "<span>☐ " + echapper(ch) + "</span>").join("") + "</div></div>").join("") +
         "</section>"
       : "") +
+    (exos.length
+      ? '<section class="partie-papier"><h2>Partie ' + (qcm.length ? "2" : "1") + " — Exercices (" + pts(somme(exos)) + ")</h2>" +
+        exos.map((q) => '<div class="question-papier exo-papier"><p><b>' + q.ordre + ".</b> " + echapper(q.enonce) +
+          " <small>(" + pts(q.points) + ")</small></p>" + figure(q.illustration) + htmlPapier(q) + "</div>").join("") +
+        "</section>"
+      : "") +
     (redigees.length
-      ? '<section class="partie-papier"><h2>Partie ' + (qcm.length ? "2" : "1") + " — Questions rédigées (" + pts(somme(redigees)) + ")</h2>" +
+      ? '<section class="partie-papier"><h2>Partie ' + String((qcm.length ? 2 : 1) + (exos.length ? 1 : 0)) + " — Questions rédigées (" + pts(somme(redigees)) + ")</h2>" +
         redigees.map((q) => {
           const lignes = Math.min(18, 3 + Math.round(Number(q.points) * 2));
           return '<div class="question-papier redigee-papier"><p><b>' + q.ordre + ".</b> " + echapper(q.enonce) +
@@ -429,7 +449,8 @@ async function afficherCorrigeParent(c) {
   const matiere = await libelleMatiere(c.matiere_id);
   const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
   const qcm = questions.filter((q) => q.type === "qcm");
-  const redigees = questions.filter((q) => q.type !== "qcm");
+  const redigees = questions.filter((q) => q.type === "redaction");
+  const exos = questions.filter((q) => estStructure(q));
   const pts = (n) => nombre(n) + " pt" + (Number(n) > 1 ? "s" : "");
   const lettre = (q) => {
     const i = (q.choix ?? []).indexOf(q.bonne_reponse);
@@ -454,6 +475,13 @@ async function afficherCorrigeParent(c) {
         qcm.map((q) => "<tr><td>" + q.ordre + "</td><td><b>" + lettre(q) + echapper(q.bonne_reponse) + "</b></td><td>" +
           echapper(q.notion || "") + "</td><td>" + pts(q.points) + "</td></tr>").join("") +
         "</tbody></table><p class=\"aide\">Les lettres A, B, C, D suivent l'ordre des choix sur la copie.</p></section>"
+      : "") +
+    (exos.length
+      ? '<section class="partie-papier"><h2>Exercices — corrigé</h2>' +
+        exos.map((q) => '<div class="question-papier"><p><b>' + q.ordre + ".</b> " + echapper(q.enonce) +
+          " <small>(" + pts(q.points) + (q.notion ? " · " + echapper(q.notion) : "") + ")</small></p>" +
+          '<div class="corrige">' + htmlCorrige(q) + "</div></div>").join("") +
+        "<p class=\"aide\">Notation : les points se répartissent à parts égales entre les cases, trous, paires ou éléments à placer.</p></section>"
       : "") +
     (redigees.length
       ? '<section class="partie-papier"><h2>Questions rédigées — corrigé et barème</h2>' +
@@ -507,7 +535,8 @@ async function afficherSaisiePapier(c, enTete) {
           '<div class="choix-juste-faux">' +
           '<label class="choix"><input type="radio" name="p_' + q.id + '" value="' + max + '"><span>Juste</span></label>' +
           '<label class="choix"><input type="radio" name="p_' + q.id + '" value="0"><span>Faux</span></label></div>'
-        : '<details class="corrige-replie"><summary>Voir le corrigé</summary><div class="corrige">' + corrigeHtml(q.bonne_reponse) + "</div></details>" +
+        : '<details class="corrige-replie"><summary>Voir le corrigé</summary><div class="corrige">' +
+          (estStructure(q) ? htmlCorrige(q) : corrigeHtml(q.bonne_reponse)) + "</div></details>" +
           '<label class="saisie-points">Points obtenus <input type="text" inputmode="decimal" autocomplete="off" data-max="' + max +
           '" name="p_' + q.id + '" placeholder="0"> / ' + nombre(max) + "</label>";
       return '<section class="question-controle">' +

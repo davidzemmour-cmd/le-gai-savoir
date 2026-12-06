@@ -869,3 +869,70 @@ dialog.camera.eclair video { opacity: 0.3; }
 .ligne-supprimable .element { flex: 1; min-width: 0; }
 .ligne-supprimable .supprimer { width: 40px; height: 44px; border: none; background: transparent; color: var(--rouge-fonce); cursor: pointer; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .ligne-supprimable .supprimer:hover { background: #FEF2F2; }
+
+
+/* ---------------------------------------------------------------
+   Exercices structures : tableau, trous, appariement, classement
+   --------------------------------------------------------------- */
+.type-exo { font-size: 13px; font-weight: 800; color: var(--ocre-fonce); background: var(--ocre-clair); border-radius: 6px; padding: 2px 8px; margin-left: 8px; }
+.exo { display: flex; flex-direction: column; gap: 10px; }
+.defilement { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tableau-exo { border-collapse: collapse; width: 100%; min-width: 300px; background: #FFFFFF; }
+.tableau-exo th, .tableau-exo td { border: 1.5px solid var(--encre); padding: 4px 3px; text-align: center; min-width: 40px; height: 48px; }
+.tableau-exo thead th { background: var(--encre-claire); color: var(--encre-foncee); font-weight: 800; }
+.tableau-exo tbody th { background: #F8FAFC; text-align: left; font-weight: 700; min-width: 64px; padding: 4px 6px; font-size: 14px; }
+.tableau-exo td.donnee { background: #F1F5F9; font-weight: 700; }
+.tableau-exo td.a-remplir { background: #FFFEF5; padding: 0; }
+.case-saisie { width: 100%; min-width: 38px; height: 46px; border: none; background: transparent; text-align: center; font: 800 18px var(--corps); color: var(--encre); }
+.case-saisie:focus { outline: 3px solid var(--encre); outline-offset: -3px; background: var(--encre-claire); }
+.tableau-exo.rendu td.a-remplir { padding: 4px 6px; font-weight: 800; }
+.case-ok { background: #F0FDF4 !important; color: var(--vert); }
+.case-ko { background: var(--rouge-clair) !important; color: var(--rouge-fonce); }
+
+.texte-trous { font-size: 17px; line-height: 2.4; white-space: pre-wrap; }
+.trou-saisie { width: 11ch; min-width: 90px; max-width: 100%; border: none; border-bottom: 2.5px solid var(--encre); background: #FFFEF5; text-align: center; font: 800 17px var(--corps); color: var(--encre); padding: 2px 4px; }
+.trou-saisie:focus { outline: none; background: var(--encre-claire); }
+.banque { margin: 0; background: var(--ocre-clair); border-radius: 10px; padding: 8px 12px; line-height: 2; }
+.banque span { display: inline-block; margin: 2px 4px; padding: 0 10px; border: 1.5px dashed var(--ocre); border-radius: 8px; font-weight: 700; background: #FFFFFF; }
+.mot-rendu { display: inline-block; padding: 0 8px; border-radius: 6px; font-weight: 800; }
+.mot-rendu.ok, .liste-rendu li.ok, .ligne-rendu.ok { color: var(--vert); background: #F0FDF4; }
+.mot-rendu.ko, .liste-rendu li.ko, .ligne-rendu.ko { color: var(--rouge-fonce); background: var(--rouge-clair); }
+
+.propositions { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.propositions .lettre { display: inline-block; min-width: 26px; text-align: center; font-weight: 800; color: var(--encre); border: 1.5px solid var(--encre); border-radius: 6px; margin-right: 6px; }
+.ligne-appar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px dotted var(--bordure); }
+.ligne-appar .gauche { flex: 1 1 200px; }
+.choix-appar { min-height: 46px; min-width: 76px; font: 800 17px var(--corps); color: var(--encre); border: 2px solid var(--bordure); border-radius: 10px; background: #FFFFFF; padding: 0 8px; }
+.choix-appar:focus { border-color: var(--encre); outline: none; }
+.ligne-rendu { padding: 4px 8px; border-radius: 8px; margin-bottom: 4px; }
+
+.liste-classement, .liste-rendu { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.liste-classement li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 2px solid var(--bordure); border-radius: 10px; background: #FFFFFF; }
+.liste-classement .rang { font-family: var(--titre); font-size: 28px; color: var(--rouge); min-width: 26px; text-align: center; }
+.liste-classement .texte { flex: 1; }
+.fleches { display: flex; gap: 6px; }
+.fleches button { min-width: 46px; min-height: 46px; border: 2px solid var(--encre); border-radius: 10px; background: var(--encre-claire); color: var(--encre); font-size: 16px; cursor: pointer; }
+.fleches button:disabled { opacity: .4; cursor: default; }
+.liste-rendu { counter-reset: rang; }
+.liste-rendu li { counter-increment: rang; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--bordure); }
+.liste-rendu li::before { content: counter(rang) ". "; font-weight: 800; }
+.exo-rendu { margin-top: 6px; }
+.corrige-ligne.explication { margin-top: 8px; font-style: italic; }
+
+/* copie papier : tout en noir et blanc */
+.tableau-papier { border-collapse: collapse; width: 100%; }
+.tableau-papier th, .tableau-papier td { border: 1.5px solid #111827; padding: 4px 3px; text-align: center; min-width: 30px; }
+.tableau-papier th { background: #F3F4F6; }
+.tableau-papier td.case-papier { height: 44px; }
+.trou-papier { display: inline-block; min-width: 120px; border-bottom: 1.5px solid #111827; margin: 0 4px; }
+.texte-trous-papier { line-height: 2.4; font-size: 15px; }
+.appar-papier { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.appar-papier .col-gauche { flex: 1 1 260px; }
+.ligne-papier { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.boite-lettre { display: inline-block; width: 34px; height: 34px; border: 1.5px solid #111827; vertical-align: middle; margin-left: auto; }
+.ordre-papier { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.copie-papier .propositions .lettre { border-color: #111827; color: #111827; }
+@media print {
+  .tableau-exo, .tableau-exo th, .tableau-exo td { border-color: #111827 !important; }
+  .case-ok, .case-ko, .mot-rendu.ok, .mot-rendu.ko { background: none !important; }
+}

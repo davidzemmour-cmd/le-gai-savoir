@@ -1,0 +1,308 @@
+// =====================================================================
+// Le Gai Savoir - exercices structures d'un controle
+// Types : tableau (a completer), trous (texte a trous), appariement, classement.
+//
+// Pour chaque exercice :
+//   donnees        (visible de l'eleve)  la structure : grille, texte, elements
+//   bonne_reponse  (texte JSON, cache)   la solution + "texte" (corrige lisible)
+//   reponse        (texte JSON)          ce que l'eleve a saisi
+//
+// Formats :
+//   tableau      donnees {colonnes:[...], etiquettes:[...]|absent, cases:[[null|"texte"]]}
+//                (null = case a remplir)      reponse {cases:[["..."]]}
+//                solution {cases:[["..."|["a","b"]]], texte}
+//   trous        donnees {texte:"... {1} ... {2}", banque:[...]|absent}
+//                reponse {"1":"...","2":"..."}  solution {reponses:{"1":"..."|[...]}, texte}
+//   appariement  donnees {gauche:[{id,texte}], droite:[{id,texte}]}
+//                reponse {idGauche: idDroite}   solution {paires:{idGauche:idDroite}, texte}
+//   classement   donnees {elements:[{id,texte}]} (melanges)
+//                reponse {ordre:[id,...]}       solution {ordre:[id,...], texte}
+// =====================================================================
+
+import { echapper } from "./outils.js";
+
+export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement"];
+export const estStructure = (q) => TYPES_STRUCTURES.includes(q.type);
+
+export function libelleType(type) {
+  return { tableau: "Tableau à compléter", trous: "Texte à trous", appariement: "À relier", classement: "À classer" }[type] ?? "";
+}
+
+// ---------- outils ----------
+
+function lire(valeur) {
+  if (valeur && typeof valeur === "object") return valeur;
+  try { return JSON.parse(String(valeur ?? "")); } catch (e) { return null; }
+}
+
+const premier = (v) => (Array.isArray(v) ? v[0] : v);
+const lettre = (i) => String.fromCharCode(65 + i);
+
+// Meme comparaison que le serveur (corriger-controle) : casse, espaces, apostrophes, virgule decimale
+function norm(texte) {
+  return String(texte ?? "").toLowerCase().replace(/[’‘`´]/g, "'")
+    .replace(/\s+/g, " ").trim().replace(/(\d),(\d)/g, "$1.$2");
+}
+function accepte(attendu, donne) {
+  const liste = Array.isArray(attendu) ? attendu : [attendu];
+  return liste.some((a) => norm(a) === norm(donne));
+}
+
+function aDesValeurs(v) {
+  if (v == null) return false;
+  if (typeof v === "string") return v.trim() !== "";
+  if (typeof v === "number") return true;
+  if (Array.isArray(v)) return v.some(aDesValeurs);
+  if (typeof v === "object") return Object.values(v).some(aDesValeurs);
+  return false;
+}
+
+export function estVide(valeur) { return !String(valeur ?? "").trim(); }
+
+function textePar(liste, id) {
+  const x = (liste ?? []).find((e) => String(e.id) === String(id));
+  return x ? x.texte : "";
+}
+
+// ---------------------------------------------------------------------
+// Saisie a l'ecran
+// ---------------------------------------------------------------------
+
+export function htmlSaisie(q, brouillon) {
+  const d = lire(q.donnees);
+  if (!d) return '<p class="aide">Cet exercice est illisible.</p>';
+  const saved = lire(brouillon) ?? {};
+  const id = echapper(q.id);
+
+  if (q.type === "tableau") {
+    const cols = d.colonnes ?? [];
+    const lignes = (d.cases ?? []).map((ligne, i) =>
+      "<tr>" + (d.etiquettes ? '<th scope="row">' + echapper(d.etiquettes[i] ?? "") + "</th>" : "") +
+      ligne.map((c, j) => c === null
+        ? '<td class="a-remplir"><input type="text" class="case-saisie" data-i="' + i + '" data-j="' + j +
+          '" value="' + echapper(saved.cases?.[i]?.[j] ?? "") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ligne ' +
+          (i + 1) + ", colonne " + echapper(cols[j] ?? j + 1) + '"></td>'
+        : '<td class="donnee">' + echapper(c) + "</td>").join("") + "</tr>").join("");
+    return '<div class="exo exo-tableau" data-exo="' + id + '"><div class="defilement"><table class="tableau-exo"><thead><tr>' +
+      (d.etiquettes ? "<th></th>" : "") + cols.map((c) => "<th>" + echapper(c) + "</th>").join("") +
+      "</tr></thead><tbody>" + lignes + "</tbody></table></div></div>";
+  }
+
+  if (q.type === "trous") {
+    return '<div class="exo exo-trous" data-exo="' + id + '">' + banqueHtml(d) +
+      '<div class="texte-trous">' + trousHtml(d.texte, (k) =>
+        '<input type="text" class="trou-saisie" data-k="' + k + '" value="' + echapper(saved[k] ?? "") +
+        '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Trou ' + k + '">') + "</div></div>";
+  }
+
+  if (q.type === "appariement") {
+    const droite = d.droite ?? [];
+    return '<div class="exo exo-appariement" data-exo="' + id + '">' +
+      '<ol class="propositions" type="A">' + droite.map((x, i) =>
+        '<li><span class="lettre">' + lettre(i) + "</span> " + echapper(x.texte) + "</li>").join("") + "</ol>" +
+      (d.gauche ?? []).map((g, n) =>
+        '<div class="ligne-appar"><span class="gauche"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + "</span>" +
+        '<select class="choix-appar" data-g="' + echapper(g.id) + '" aria-label="Choix pour ' + (n + 1) + '"><option value="">—</option>' +
+        droite.map((x, i) => '<option value="' + echapper(x.id) + '"' + (String(saved[g.id] ?? "") === String(x.id) ? " selected" : "") +
+          ">" + lettre(i) + "</option>").join("") + "</select></div>").join("") + "</div>";
+  }
+
+  if (q.type === "classement") {
+    let elements = [...(d.elements ?? [])];
+    const touche = Array.isArray(saved.ordre) && saved.ordre.length === elements.length;
+    if (touche) elements = saved.ordre.map((i) => elements.find((e) => String(e.id) === String(i))).filter(Boolean);
+    return '<div class="exo exo-classement" data-exo="' + id + '" data-touche="' + (touche ? "1" : "0") + '">' +
+      '<p class="aide">Classez ces éléments avec les flèches, du premier au dernier.</p>' +
+      '<ol class="liste-classement">' + elements.map((e, i) =>
+        '<li data-id="' + echapper(e.id) + '"><span class="rang">' + (i + 1) + '</span><span class="texte">' + echapper(e.texte) + "</span>" +
+        '<span class="fleches"><button type="button" data-sens="-1" aria-label="Monter">▲</button>' +
+        '<button type="button" data-sens="1" aria-label="Descendre">▼</button></span></li>').join("") + "</ol></div>";
+  }
+  return "";
+}
+
+// Branche les fleches du classement ; renvoie rien. A appeler apres l'insertion du HTML.
+export function brancherExercices(racine, lectureSeule = false) {
+  if (!racine) return;
+  racine.querySelectorAll(".exo-classement").forEach((bloc) => {
+    const liste = bloc.querySelector(".liste-classement");
+    const numeroter = () => liste.querySelectorAll("li").forEach((li, i) => { li.querySelector(".rang").textContent = i + 1; });
+    bloc.querySelectorAll("button[data-sens]").forEach((b) => {
+      if (lectureSeule) { b.disabled = true; return; }
+      b.addEventListener("click", () => {
+        const li = b.closest("li");
+        const sens = Number(b.dataset.sens);
+        if (sens < 0 && li.previousElementSibling) liste.insertBefore(li, li.previousElementSibling);
+        else if (sens > 0 && li.nextElementSibling) liste.insertBefore(li.nextElementSibling, li);
+        else return;
+        bloc.dataset.touche = "1";
+        numeroter();
+        bloc.dispatchEvent(new Event("change", { bubbles: true }));
+        b.focus();
+      });
+    });
+  });
+}
+
+// Reponse de l'eleve en texte JSON ("" si rien n'a ete saisi)
+export function lireSaisie(q) {
+  const bloc = document.querySelector('[data-exo="' + CSS.escape(q.id) + '"]');
+  if (!bloc) return "";
+  const d = lire(q.donnees) ?? {};
+  let rep = null;
+
+  if (q.type === "tableau") {
+    const cases = (d.cases ?? []).map((ligne) => ligne.map(() => ""));
+    bloc.querySelectorAll(".case-saisie").forEach((inp) => { cases[Number(inp.dataset.i)][Number(inp.dataset.j)] = inp.value.trim(); });
+    rep = { cases };
+  } else if (q.type === "trous") {
+    rep = {};
+    bloc.querySelectorAll(".trou-saisie").forEach((inp) => { rep[inp.dataset.k] = inp.value.trim(); });
+  } else if (q.type === "appariement") {
+    rep = {};
+    bloc.querySelectorAll("select[data-g]").forEach((s) => { rep[s.dataset.g] = s.value; });
+  } else if (q.type === "classement") {
+    if (bloc.dataset.touche !== "1") return "";
+    rep = { ordre: [...bloc.querySelectorAll(".liste-classement li")].map((li) => li.dataset.id) };
+    return JSON.stringify(rep);
+  }
+  return aDesValeurs(rep) ? JSON.stringify(rep) : "";
+}
+
+// ---------------------------------------------------------------------
+// Copie papier vierge
+// ---------------------------------------------------------------------
+
+export function htmlPapier(q) {
+  const d = lire(q.donnees);
+  if (!d) return "";
+
+  if (q.type === "tableau") {
+    const cols = d.colonnes ?? [];
+    return '<table class="tableau-papier"><thead><tr>' + (d.etiquettes ? "<th></th>" : "") +
+      cols.map((c) => "<th>" + echapper(c) + "</th>").join("") + "</tr></thead><tbody>" +
+      (d.cases ?? []).map((ligne, i) => "<tr>" + (d.etiquettes ? "<th>" + echapper(d.etiquettes[i] ?? "") + "</th>" : "") +
+        ligne.map((c) => c === null ? '<td class="case-papier"></td>' : "<td>" + echapper(c) + "</td>").join("") + "</tr>").join("") +
+      "</tbody></table>";
+  }
+  if (q.type === "trous") {
+    return banqueHtml(d) + '<div class="texte-trous texte-trous-papier">' + trousHtml(d.texte, () => '<span class="trou-papier"></span>') + "</div>";
+  }
+  if (q.type === "appariement") {
+    return '<div class="appar-papier"><div class="col-gauche">' + (d.gauche ?? []).map((g, n) =>
+      '<div class="ligne-papier"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + ' <span class="boite-lettre"></span></div>').join("") +
+      '</div><ol class="propositions" type="A">' + (d.droite ?? []).map((x, i) =>
+        '<li><span class="lettre">' + lettre(i) + "</span> " + echapper(x.texte) + "</li>").join("") +
+      '</ol></div><p class="aide">Écrivez dans chaque case la lettre qui correspond.</p>';
+  }
+  if (q.type === "classement") {
+    const els = d.elements ?? [];
+    return '<ol class="propositions" type="A">' + els.map((e, i) => '<li><span class="lettre">' + lettre(i) + "</span> " + echapper(e.texte) + "</li>").join("") +
+      '</ol><p class="ordre-papier">Ordre (écrivez les lettres) : ' + els.map(() => '<span class="boite-lettre"></span>').join(" ") + "</p>";
+  }
+  return "";
+}
+
+// ---------------------------------------------------------------------
+// Copie corrigee : reponse de l'eleve (colorée) et corrigé
+// ---------------------------------------------------------------------
+
+function pasDeReponse() { return "<i>pas de réponse</i>"; }
+
+export function htmlReponseEleve(q) {
+  const brute = q.reponse_donnee;
+  const rep = lire(brute);
+  if (!rep || typeof rep !== "object") {
+    return String(brute ?? "").trim() ? '<div class="exo-rendu">' + echapper(brute) + "</div>" : pasDeReponse();
+  }
+  if (!aDesValeurs(rep)) return pasDeReponse();
+  const d = lire(q.donnees) ?? {};
+  const sol = lire(q.bonne_reponse); // absent quand le corrige n'est plus lisible
+
+  if (q.type === "tableau") {
+    return '<div class="exo-rendu">' + tableauRendu(d, (i, j) => {
+      const donne = rep.cases?.[i]?.[j] ?? "";
+      const attendu = sol?.cases?.[i]?.[j];
+      const classe = sol ? (accepte(attendu ?? "", donne) ? "ok" : "ko") : "";
+      return { texte: donne === "" ? "·" : donne, classe };
+    }) + "</div>";
+  }
+  if (q.type === "trous") {
+    return '<div class="exo-rendu texte-trous">' + trousHtml(d.texte, (k) => {
+      const donne = rep[k] ?? "";
+      const classe = sol?.reponses ? (accepte(sol.reponses[k] ?? "", donne) ? "ok" : "ko") : "";
+      return '<span class="mot-rendu ' + classe + '">' + (donne ? echapper(donne) : "…") + "</span>";
+    }) + "</div>";
+  }
+  if (q.type === "appariement") {
+    return '<div class="exo-rendu">' + (d.gauche ?? []).map((g, n) => {
+      const choix = rep[g.id] ?? "";
+      const classe = sol?.paires ? (String(sol.paires[g.id]) === String(choix) && choix !== "" ? "ok" : "ko") : "";
+      const i = (d.droite ?? []).findIndex((x) => String(x.id) === String(choix));
+      return '<div class="ligne-rendu ' + classe + '"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + " → " +
+        (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "<i>pas de choix</i>") + "</div>";
+    }).join("") + "</div>";
+  }
+  if (q.type === "classement") {
+    const ordre = Array.isArray(rep.ordre) ? rep.ordre : [];
+    return '<div class="exo-rendu"><ol class="liste-rendu">' + ordre.map((id, i) => {
+      const classe = sol?.ordre ? (String(sol.ordre[i]) === String(id) ? "ok" : "ko") : "";
+      return '<li class="' + classe + '">' + echapper(textePar(d.elements, id)) + "</li>";
+    }).join("") + "</ol></div>";
+  }
+  return "";
+}
+
+export function htmlCorrige(q) {
+  const d = lire(q.donnees) ?? {};
+  const sol = lire(q.bonne_reponse);
+  if (!sol) return '<div class="corrige-ligne">Corrigé indisponible.</div>';
+  let corps = "";
+
+  if (q.type === "tableau") {
+    corps = tableauRendu(d, (i, j) => ({ texte: premier(sol.cases?.[i]?.[j]) || "·", classe: "ok" }));
+  } else if (q.type === "trous") {
+    corps = '<div class="texte-trous">' + trousHtml(d.texte, (k) => '<span class="mot-rendu ok">' + echapper(premier(sol.reponses?.[k]) ?? "") + "</span>") + "</div>";
+  } else if (q.type === "appariement") {
+    corps = (d.gauche ?? []).map((g, n) => {
+      const i = (d.droite ?? []).findIndex((x) => String(x.id) === String(sol.paires?.[g.id]));
+      return '<div class="corrige-ligne"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + " → " +
+        (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "") + "</div>";
+    }).join("");
+  } else if (q.type === "classement") {
+    corps = '<ol class="liste-rendu">' + (sol.ordre ?? []).map((id) => "<li>" + echapper(textePar(d.elements, id)) + "</li>").join("") + "</ol>";
+  }
+  return '<div class="corrige-entete">Corrigé</div>' + corps +
+    (sol.texte ? '<div class="corrige-ligne explication">' + echapper(sol.texte) + "</div>" : "");
+}
+
+// Texte brut du corrige (cartes de revision, par exemple)
+export function texteCorrige(q) {
+  const sol = lire(q.bonne_reponse);
+  return sol && sol.texte ? String(sol.texte) : "";
+}
+
+// ---------- morceaux communs ----------
+
+function banqueHtml(d) {
+  const mots = Array.isArray(d.banque) ? d.banque : [];
+  return mots.length ? '<p class="banque"><b>Mots à placer :</b> ' + mots.map((m) => "<span>" + echapper(m) + "</span>").join("") + "</p>" : "";
+}
+
+// Remplace {1}, {2}... dans le texte par ce que renvoie fabrique(numero)
+function trousHtml(texte, fabrique) {
+  return String(texte ?? "").split(/\{(\d+)\}/).map((morceau, i) => (i % 2 === 1 ? fabrique(morceau) : echapper(morceau))).join("");
+}
+
+// Tableau en lecture seule ; cellule(i, j) -> { texte, classe } pour les cases a remplir
+function tableauRendu(d, cellule) {
+  const cols = d.colonnes ?? [];
+  return '<div class="defilement"><table class="tableau-exo rendu"><thead><tr>' + (d.etiquettes ? "<th></th>" : "") +
+    cols.map((c) => "<th>" + echapper(c) + "</th>").join("") + "</tr></thead><tbody>" +
+    (d.cases ?? []).map((ligne, i) => "<tr>" + (d.etiquettes ? '<th scope="row">' + echapper(d.etiquettes[i] ?? "") + "</th>" : "") +
+      ligne.map((c, j) => {
+        if (c !== null) return '<td class="donnee">' + echapper(c) + "</td>";
+        const x = cellule(i, j);
+        return '<td class="a-remplir ' + (x.classe ? "case-" + x.classe : "") + '">' + echapper(x.texte) + "</td>";
+      }).join("") + "</tr>").join("") + "</tbody></table></div>";
+}
