@@ -15,17 +15,19 @@
 //                reponse {"1":"...","2":"..."}  solution {reponses:{"1":"..."|[...]}, texte}
 //   appariement  donnees {gauche:[{id,texte}], droite:[{id,texte}]}
 //                reponse {idGauche: idDroite}   solution {paires:{idGauche:idDroite}, texte}
+//   probleme     donnees {parties:[{id,consigne,mode:"nombre"|"duree"|"choix",unite?,options?,points}]}
+//                reponse {idPartie: "texte" | {h,min}}   solution {parties:{idPartie: nombre|minutes|"option"}, texte}
 //   classement   donnees {elements:[{id,texte}]} (melanges)
 //                reponse {ordre:[id,...]}       solution {ordre:[id,...], texte}
 // =====================================================================
 
 import { echapper } from "./outils.js";
 
-export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement"];
+export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement", "probleme"];
 export const estStructure = (q) => TYPES_STRUCTURES.includes(q.type);
 
 export function libelleType(type) {
-  return { tableau: "Tableau à compléter", trous: "Texte à trous", appariement: "À relier", classement: "À classer" }[type] ?? "";
+  return { tableau: "Tableau à compléter", trous: "Texte à trous", appariement: "À relier", classement: "À classer", probleme: "Problème" }[type] ?? "";
 }
 
 // ---------- outils ----------
@@ -63,6 +65,50 @@ function textePar(liste, id) {
   const x = (liste ?? []).find((e) => String(e.id) === String(id));
   return x ? x.texte : "";
 }
+
+// ---- probleme a etapes : memes regles que le serveur (corriger-controle) ----
+function lireNombre(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  const m = String(v ?? "").replace(/\s/g, "").replace(",", ".").match(/-?\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+function lireMinutes(v) {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    if (String(v.h ?? "").trim() === "" && String(v.min ?? "").trim() === "") return null;
+    return (lireNombre(v.h) ?? 0) * 60 + (lireNombre(v.min) ?? 0);
+  }
+  if (typeof v === "number") return v;
+  const t = String(v ?? "").toLowerCase().replace(/\s/g, "");
+  const m = t.match(/^(\d+)h(\d+)?(min)?$/);
+  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : lireNombre(t);
+}
+function partieJuste(p, attendu, donne) {
+  if (attendu === undefined || attendu === null) return false;
+  const liste = Array.isArray(attendu) ? attendu : [attendu];
+  if (p.mode === "nombre") {
+    const n = lireNombre(donne);
+    return n !== null && liste.some((a) => { const v = lireNombre(a); return v !== null && Math.abs(n - v) <= Math.max(0.011, Math.abs(v) * 0.0005); });
+  }
+  if (p.mode === "duree") {
+    const n = lireMinutes(donne);
+    return n !== null && liste.some((a) => lireMinutes(a) === n);
+  }
+  return accepte(liste, donne);
+}
+function formatNombre(v) { return String(Math.round(v * 1e6) / 1e6).replace(".", ","); }
+function formatDuree(min) {
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return (h ? h + " h" : "") + (h && m ? " " : "") + (m || !h ? m + " min" : "");
+}
+// Reponse (eleve ou solution) mise en texte lisible
+function texteReponse(p, v) {
+  const x = premier(v);
+  if (x === undefined || x === null || x === "") return "";
+  if (p.mode === "duree") { const n = lireMinutes(v && !Array.isArray(v) ? v : x); return n === null ? "" : formatDuree(n); }
+  if (p.mode === "nombre") { const n = lireNombre(x); return n === null ? String(x) : formatNombre(n) + (p.unite ? " " + p.unite : ""); }
+  return String(x);
+}
+const pointsPartie = (p) => (Number(p.points) > 0 ? " <span class=\"pts-partie\">(" + formatNombre(Number(p.points)) + " pt" + (Number(p.points) > 1 ? "s" : "") + ")</span>" : "");
 
 // ---------------------------------------------------------------------
 // Saisie a l'ecran
@@ -105,6 +151,25 @@ export function htmlSaisie(q, brouillon) {
         '<select class="choix-appar" data-g="' + echapper(g.id) + '" aria-label="Choix pour ' + (n + 1) + '"><option value="">—</option>' +
         droite.map((x, i) => '<option value="' + echapper(x.id) + '"' + (String(saved[g.id] ?? "") === String(x.id) ? " selected" : "") +
           ">" + lettre(i) + "</option>").join("") + "</select></div>").join("") + "</div>";
+  }
+
+  if (q.type === "probleme") {
+    return '<div class="exo exo-probleme" data-exo="' + id + '"><ol class="parties">' + (d.parties ?? []).map((p) => {
+      const v = saved[p.id];
+      let champ = "";
+      if (p.mode === "duree") {
+        champ = '<span class="champ-duree"><input type="text" inputmode="numeric" class="part-saisie" data-p="' + echapper(p.id) + '" data-champ="h" value="' + echapper(v?.h ?? "") +
+          '" aria-label="Heures" autocomplete="off"> h <input type="text" inputmode="numeric" class="part-saisie" data-p="' + echapper(p.id) + '" data-champ="min" value="' + echapper(v?.min ?? "") +
+          '" aria-label="Minutes" autocomplete="off"> min</span>';
+      } else if (p.mode === "choix") {
+        champ = '<select class="part-saisie" data-p="' + echapper(p.id) + '" aria-label="Votre choix"><option value="">—</option>' + (p.options ?? []).map((o) =>
+          '<option value="' + echapper(o) + '"' + (String(v ?? "") === String(o) ? " selected" : "") + ">" + echapper(o) + "</option>").join("") + "</select>";
+      } else {
+        champ = '<span class="champ-nombre"><input type="text" inputmode="decimal" class="part-saisie" data-p="' + echapper(p.id) + '" value="' + echapper(v ?? "") +
+          '" aria-label="Votre réponse" autocomplete="off" autocapitalize="off" spellcheck="false">' + (p.unite ? ' <span class="unite">' + echapper(p.unite) + "</span>" : "") + "</span>";
+      }
+      return '<li class="partie"><div class="consigne-partie">' + echapper(p.consigne) + pointsPartie(p) + "</div>" + champ + "</li>";
+    }).join("") + "</ol></div>";
   }
 
   if (q.type === "classement") {
@@ -161,6 +226,13 @@ export function lireSaisie(q) {
   } else if (q.type === "appariement") {
     rep = {};
     bloc.querySelectorAll("select[data-g]").forEach((s) => { rep[s.dataset.g] = s.value; });
+  } else if (q.type === "probleme") {
+    rep = {};
+    bloc.querySelectorAll(".part-saisie").forEach((el) => {
+      const pid = el.dataset.p;
+      if (el.dataset.champ) { rep[pid] = rep[pid] ?? { h: "", min: "" }; rep[pid][el.dataset.champ] = el.value.trim(); }
+      else rep[pid] = el.value.trim();
+    });
   } else if (q.type === "classement") {
     if (bloc.dataset.touche !== "1") return "";
     rep = { ordre: [...bloc.querySelectorAll(".liste-classement li")].map((li) => li.dataset.id) };
@@ -194,6 +266,16 @@ export function htmlPapier(q) {
       '</div><ol class="propositions" type="A">' + (d.droite ?? []).map((x, i) =>
         '<li><span class="lettre">' + lettre(i) + "</span> " + echapper(x.texte) + "</li>").join("") +
       '</ol></div><p class="aide">Écrivez dans chaque case la lettre qui correspond.</p>';
+  }
+  if (q.type === "probleme") {
+    return '<ol class="parties parties-papier">' + (d.parties ?? []).map((p) => {
+      let zone = "";
+      if (p.mode === "duree") zone = '<span class="ligne-reponse">Réponse : <span class="trou-papier trou-court"></span> h <span class="trou-papier trou-court"></span> min</span>';
+      else if (p.mode === "choix") zone = '<span class="ligne-reponse">' + (p.options ?? []).map((o) => '<span class="option-papier"><span class="boite-lettre"></span> ' + echapper(o) + "</span>").join(" ") + "</span>";
+      else zone = '<span class="ligne-reponse">Réponse : <span class="trou-papier trou-long"></span> ' + echapper(p.unite ?? "") + "</span>";
+      return '<li class="partie"><div class="consigne-partie">' + echapper(p.consigne) + pointsPartie(p) + "</div>" + zone +
+        '<div class="zone-calcul">Calculs :</div></li>';
+    }).join("") + "</ol>";
   }
   if (q.type === "classement") {
     const els = d.elements ?? [];
@@ -243,6 +325,15 @@ export function htmlReponseEleve(q) {
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "<i>pas de choix</i>") + "</div>";
     }).join("") + "</div>";
   }
+  if (q.type === "probleme") {
+    return '<div class="exo-rendu"><ol class="parties">' + (d.parties ?? []).map((p) => {
+      const donne = rep[p.id];
+      const vide = p.mode === "duree" ? lireMinutes(donne) === null : String(donne ?? "").trim() === "";
+      const classe = sol?.parties ? (!vide && partieJuste(p, sol.parties[p.id], donne) ? "ok" : "ko") : "";
+      const txt = vide ? "<i>pas de réponse</i>" : echapper(p.mode === "duree" ? formatDuree(lireMinutes(donne)) : String(donne) + (p.mode === "nombre" && p.unite ? " " + p.unite : ""));
+      return '<li class="partie ligne-rendu ' + classe + '"><div class="consigne-partie">' + echapper(p.consigne) + "</div><b>" + txt + "</b></li>";
+    }).join("") + "</ol></div>";
+  }
   if (q.type === "classement") {
     const ordre = Array.isArray(rep.ordre) ? rep.ordre : [];
     return '<div class="exo-rendu"><ol class="liste-rendu">' + ordre.map((id, i) => {
@@ -269,6 +360,10 @@ export function htmlCorrige(q) {
       return '<div class="corrige-ligne"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + " → " +
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "") + "</div>";
     }).join("");
+  } else if (q.type === "probleme") {
+    corps = '<ol class="parties">' + (d.parties ?? []).map((p) =>
+      '<li class="partie"><div class="consigne-partie">' + echapper(p.consigne) + '</div><b class="reponse-juste">' +
+      echapper(texteReponse(p, sol.parties?.[p.id])) + "</b></li>").join("") + "</ol>";
   } else if (q.type === "classement") {
     corps = '<ol class="liste-rendu">' + (sol.ordre ?? []).map((id) => "<li>" + echapper(textePar(d.elements, id)) + "</li>").join("") + "</ol>";
   }

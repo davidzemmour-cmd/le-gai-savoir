@@ -949,3 +949,25 @@ dialog.camera.eclair video { opacity: 0.3; }
   .tableau-exo.empile td.a-remplir { padding: 4px 10px; }
   .tableau-exo.empile .case-saisie { flex: 1 1 auto; width: auto; min-width: 0; border: 1.5px solid var(--encre); background: #FFFEF5; }
 }
+
+/* Probleme a etapes */
+.parties { list-style: decimal; padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 14px; }
+.partie { padding-left: 4px; }
+.consigne-partie { font-weight: 600; margin-bottom: 6px; }
+.pts-partie { font-weight: 700; font-size: 13px; color: var(--ocre-fonce); white-space: nowrap; }
+.champ-nombre, .champ-duree { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+.part-saisie { height: 46px; min-width: 0; border: 1.5px solid var(--encre); background: #FFFEF5; padding: 0 10px; font: 800 18px var(--corps); color: var(--encre); border-radius: 0; }
+.champ-nombre .part-saisie { width: 150px; }
+.champ-duree .part-saisie { width: 76px; text-align: center; }
+select.part-saisie { width: 100%; max-width: 320px; }
+.part-saisie:focus { outline: 3px solid var(--encre); outline-offset: -3px; background: var(--encre-claire); }
+.reponse-juste { color: #166534; }
+.ligne-rendu.ok b { color: #166534; }
+.ligne-rendu.ko b { color: var(--rouge-fonce); }
+.corrige-ligne.explication { white-space: pre-line; }
+.parties-papier .ligne-reponse { display: block; margin: 4px 0; }
+.parties-papier .zone-calcul { min-height: 56px; border-bottom: 1px dotted #6B7280; color: #6B7280; font-size: 13px; margin-top: 4px; }
+.trou-long { min-width: 110px; }
+.option-papier { margin-right: 14px; white-space: nowrap; }
+.trou-court { min-width: 46px; }
+.option-papier .boite-lettre { display: inline-block; width: 22px; height: 22px; vertical-align: middle; }
