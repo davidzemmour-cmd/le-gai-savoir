@@ -49,7 +49,7 @@ function dessiner(){
     div.appendChild(b);
     if (trouvees.length) {
       const info = document.createElement("div"); info.className = "voix";
-      info.textContent = "Voix : " + trouvees.slice(0,4).map(v => v.name + " (" + v.lang + (v.localService ? ", sur l'appareil" : ", en ligne") + ")").join(" ; ");
+      info.textContent = "Voix : " + trouvees.map(v => v.name + " (" + v.lang + (v.localService ? ", sur l'appareil" : ", en ligne") + ")").join(" ; ");
       div.appendChild(info);
     }
     liste.appendChild(div);
