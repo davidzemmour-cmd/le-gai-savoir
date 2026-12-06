@@ -405,6 +405,7 @@ export function demarrerMessagerie() {
       (charge) => {
         const id = charge.old && charge.old.id;
         if (id) document.querySelectorAll('[data-message="' + id + '"]').forEach((el) => el.remove());
+        majNonLus(); // un message supprime ne doit plus compter comme non lu
       })
     .subscribe();
 }

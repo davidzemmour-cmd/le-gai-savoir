@@ -29,6 +29,10 @@ const ICONE_IMPRIMER =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
   'stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>';
 
+// Prenom de l'eleve quand un parent consulte la copie d'un enfant (sinon vide)
+let autreEleve = "";
+function motReponse() { return autreEleve ? "Réponse de " + echapper(autreEleve) : "Votre réponse"; }
+
 export async function ecranControle(id) {
   ecranAttente("apprendre");
   const sb = etat.supabase;
@@ -42,6 +46,11 @@ export async function ecranControle(id) {
     .eq("controle_id", id).order("ordre");
   if (eq) return ecranErreur("apprendre", "Questions introuvables", eq.message);
 
+  autreEleve = "";
+  if (c.profil_id !== etat.profil.id) {
+    const { data: el } = await sb.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
+    autreEleve = el ? el.prenom : "l'élève";
+  }
   const matiere = await libelleMatiere(c.matiere_id);
   const enTete =
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(c.niveau)) + " · " + dateCourte(c.date_debut) + "</div>" +
@@ -57,7 +66,7 @@ export async function ecranControle(id) {
         note_sur_20: c.note_sur_20,
         corrections,
         bilan_par_notion: calculerBilan(corrections),
-      }, "#/parcours");
+      }, autreEleve ? "#/parents" : "#/parcours");
     }
     return afficherCopieCorrigeeEnregistree(c, enTete, questions ?? []);
   }
@@ -282,7 +291,7 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
         '<span class="points obtenus">' + nombre(q.points_obtenus) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         figure(q.illustration) +
-        '<div class="votre-reponse"><b>Votre réponse :</b> ' +
+        '<div class="votre-reponse"><b>' + motReponse() + " :</b> ' +
         (String(q.reponse_donnee ?? "").trim() ? echapper(q.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
         (q.justification ? '<div class="remarque-prof">' + echapper(q.justification) + "</div>" : "") +
         '<div class="corrige"><div class="corrige-entete">' + (q.type === "qcm" ? "Bonne réponse" : "Corrigé") + "</div>" +
@@ -312,7 +321,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
   for (const r of reponses ?? []) parQuestion[r.question_id] = r;
 
   miseEnPage("apprendre",
-    entete("Contrôle corrigé", "#/parcours") +
+    entete("Contrôle corrigé", autreEleve ? "#/parents" : "#/parcours") +
     '<article class="document-imprimable controle copie-corrigee">' +
     enTete +
     '<div class="note-finale">' + nombre(c.note_sur_20) + "<span> / 20</span></div>" +
@@ -322,7 +331,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
         '<div class="entete-question"><span class="numero">' + q.ordre + ".</span>" +
         '<span class="points obtenus">' + nombre(r.points_obtenus ?? 0) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
-        '<div class="votre-reponse"><b>Votre réponse :</b> ' +
+        '<div class="votre-reponse"><b>' + motReponse() + " :</b> ' +
         (String(r.reponse_donnee ?? "").trim() ? echapper(r.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
         (r.justification_correction ? '<div class="remarque-prof">' + echapper(r.justification_correction) + "</div>" : "") +
         "</section>";

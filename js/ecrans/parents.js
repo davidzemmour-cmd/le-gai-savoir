@@ -129,7 +129,8 @@ async function afficherMembre() {
     blocRevisions(m, rev) +
 
     '<section class="bloc-parcours"><h2>Contrôles</h2>' +
-    (controles.length ? '<div class="liste-elements">' + controles.slice(0, 15).map(ligneSupprimable).join("") + "</div>"
+    (controles.length ? '<p class="aide">Touchez un contrôle pour voir la note, les réponses de ' + echapper(m.prenom) + " et le corrigé.</p>" : "") +
+    (controles.length ? '<div class="liste-elements">' + controles.slice(0, 40).map(ligneSupprimable).join("") + "</div>"
       : '<p class="aide">Aucun contrôle pour l\'instant.</p>') + "</section>" +
 
     '<section class="bloc-parcours"><h2>Leçons et fiches</h2>' +
