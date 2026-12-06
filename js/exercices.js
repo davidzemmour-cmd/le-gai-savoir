@@ -52,10 +52,10 @@ function accepte(attendu, donne) {
 
 // 1 = exact, 0,5 = juste a l'accent pres (sanction mesuree), 0 = faux. Meme regle que le serveur.
 function sansAccents(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
-// Orthographe severe en francais et en langues : un accent oublie = faux. Ailleurs : demi-point.
+// Orthographe severe en francais uniquement : un accent oublie = faux. Ailleurs (langues comprises) : demi-point.
 let orthoStricte = false;
 export function definirOrthographe(libelleMatiere) {
-  orthoStricte = /fran[cç]ais|anglais|espagnol|allemand|latin|grec|italien|portugais|arabe|chinois|russe/i.test(String(libelleMatiere ?? ""));
+  orthoStricte = /fran[cç]ais/i.test(String(libelleMatiere ?? ""));
 }
 function noteCase(attendu, donne) {
   const d = norm(donne);
