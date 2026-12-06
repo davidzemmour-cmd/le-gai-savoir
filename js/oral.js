@@ -25,6 +25,7 @@ export function langueDictee(libelle) {
 export const oralDisponible = () => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
 let enCours = null;
+let derniereFin = 0; // heure de la fin de la derniere lecture (pour reveiller le son si besoin)
 
 export function arreter() {
   if (oralDisponible()) window.speechSynthesis.cancel();
@@ -63,15 +64,27 @@ export function lire(texte, langue, options = {}) {
   u.volume = 1;
   let demarre = false;
   u.onstart = () => { demarre = true; };
-  u.onend = () => { enCours = null; if (options.fin) options.fin(); };
+  u.onend = () => { enCours = null; derniereFin = Date.now(); if (options.fin) options.fin(); };
   u.onerror = (e) => {
     enCours = null;
+    derniereFin = Date.now();
     if (options.fin) options.fin();
     if (e && e.error && !/canceled|interrupted/.test(e.error)) signalerSilence();
   };
   enCours = u;
   // Apres un cancel(), iOS a besoin d'un court instant avant le speak() suivant
-  if (occupe) setTimeout(() => synth.speak(u), 120); else synth.speak(u);
+  if (occupe) setTimeout(() => synth.speak(u), 120);
+  else {
+    // Son endormi (premiere lecture, ou plus de 6 s de silence) : un souffle muet le reveille,
+    // sinon le debut du premier mot est avale
+    if (Date.now() - derniereFin > 6000) {
+      const reveil = new SpeechSynthesisUtterance(". ");
+      reveil.lang = langue;
+      reveil.volume = 0;
+      synth.speak(reveil);
+    }
+    synth.speak(u);
+  }
   setTimeout(() => { if (!demarre && enCours === u && !synth.speaking) signalerSilence(); }, 2500);
   return true;
 }
@@ -88,8 +101,19 @@ export function brancherEcoute(racine, libelle) {
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
     el.setAttribute("title", "Appuyez pour écouter");
-    const jouer = () => { if (!lire(el.textContent, langue, { fin: () => el.classList.remove("en-lecture") })) return; document.querySelectorAll(".en-lecture").forEach((x) => x.classList.remove("en-lecture")); el.classList.add("en-lecture"); };
-    el.addEventListener("click", jouer);
+    const jouer = (lent = false) => { if (!lire(el.textContent, langue, { lent, fin: () => el.classList.remove("en-lecture") })) return; document.querySelectorAll(".en-lecture").forEach((x) => x.classList.remove("en-lecture")); el.classList.add("en-lecture"); };
+    el.addEventListener("click", () => jouer(false));
+    // Petite tortue juste apres la phrase : lecture lente
+    if (!el.nextElementSibling?.classList?.contains("btn-lent")) {
+      const t = document.createElement("button");
+      t.type = "button";
+      t.className = "btn-lent ne-pas-imprimer";
+      t.textContent = "🐢";
+      t.title = "Écouter lentement";
+      t.setAttribute("aria-label", "Écouter lentement");
+      t.addEventListener("click", (e) => { e.stopPropagation(); jouer(true); });
+      el.insertAdjacentElement("afterend", t);
+    }
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jouer(); } });
   });
 
@@ -103,6 +127,18 @@ export function brancherEcoute(racine, libelle) {
     bouton.textContent = "🔊 Écouter la sélection";
     bouton.hidden = true;
     document.body.appendChild(bouton);
+    const lent = document.createElement("button");
+    lent.id = "btnEcouterSelectionLent";
+    lent.type = "button";
+    lent.className = "ne-pas-imprimer";
+    lent.textContent = "🐢 Lentement";
+    lent.hidden = true;
+    document.body.appendChild(lent);
+    lent.addEventListener("mousedown", (e) => e.preventDefault());
+    lent.addEventListener("click", () => {
+      const t = String(window.getSelection() ?? "").trim();
+      if (t) lire(t, bouton.dataset.langue, { lent: true });
+    });
     bouton.addEventListener("mousedown", (e) => e.preventDefault());
     bouton.addEventListener("click", () => {
       const t = String(window.getSelection() ?? "").trim();
@@ -115,6 +151,8 @@ export function brancherEcoute(racine, libelle) {
     const t = sel ? String(sel).trim() : "";
     const dedans = sel && sel.rangeCount && racine.contains(sel.getRangeAt(0).commonAncestorContainer);
     bouton.hidden = !(t.length > 1 && dedans);
+    const l = document.getElementById("btnEcouterSelectionLent");
+    if (l) l.hidden = bouton.hidden;
   };
   document.addEventListener("selectionchange", maj);
 }
