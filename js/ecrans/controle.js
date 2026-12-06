@@ -8,7 +8,7 @@ import {
   appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume, mentionRelecture,
 } from "../commun.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
-import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, htmlReponseEleve, htmlCorrige, libelleType } from "../exercices.js";
+import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, htmlReponseEleve, htmlCorrige, libelleType, definirOrthographe } from "../exercices.js";
 
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
 const corrigesRecus = {};
@@ -53,6 +53,7 @@ export async function ecranControle(id) {
     autreEleve = el ? el.prenom : "l'élève";
   }
   const matiere = await libelleMatiere(c.matiere_id);
+  definirOrthographe(matiere);
   const enTete =
     '<div class="meta">' + echapper(matiere) + " · " + echapper(libelleNiveau(c.niveau)) + " · " + dateCourte(c.date_debut) + "</div>" +
     '<h1 class="titre-main grand">' + echapper(c.theme) + "</h1>" +
@@ -365,6 +366,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
 
 async function afficherCopiePapier(c, questions) {
   const matiere = await libelleMatiere(c.matiere_id);
+  definirOrthographe(matiere);
   const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
   const qcm = questions.filter((q) => q.type === "qcm");
   const redigees = questions.filter((q) => q.type === "redaction");
@@ -447,6 +449,7 @@ async function afficherCorrigeParent(c) {
   }
   const questions = Array.isArray(qs) ? qs : [];
   const matiere = await libelleMatiere(c.matiere_id);
+  definirOrthographe(matiere);
   const { data: eleve } = await etat.supabase.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
   const qcm = questions.filter((q) => q.type === "qcm");
   const redigees = questions.filter((q) => q.type === "redaction");

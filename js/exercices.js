@@ -50,6 +50,26 @@ function accepte(attendu, donne) {
   return liste.some((a) => norm(a) === norm(donne));
 }
 
+// 1 = exact, 0,5 = juste a l'accent pres (sanction mesuree), 0 = faux. Meme regle que le serveur.
+function sansAccents(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+// Orthographe severe en francais et en langues : un accent oublie = faux. Ailleurs : demi-point.
+let orthoStricte = false;
+export function definirOrthographe(libelleMatiere) {
+  orthoStricte = /fran[cç]ais|anglais|espagnol|allemand|latin|grec|italien|portugais|arabe|chinois|russe/i.test(String(libelleMatiere ?? ""));
+}
+function noteCase(attendu, donne) {
+  const d = norm(donne);
+  if (d === "") return 0;
+  let meilleur = 0;
+  for (const a of Array.isArray(attendu) ? attendu : [attendu]) {
+    const n = norm(a);
+    if (n === d) return 1;
+    if (!orthoStricte && sansAccents(n) === sansAccents(d)) meilleur = 0.5;
+  }
+  return meilleur;
+}
+const classeNote = (n) => (n === 1 ? "ok" : n > 0 ? "presque" : "ko");
+
 function aDesValeurs(v) {
   if (v == null) return false;
   if (typeof v === "string") return v.trim() !== "";
@@ -305,14 +325,14 @@ export function htmlReponseEleve(q) {
     return '<div class="exo-rendu">' + tableauRendu(d, (i, j) => {
       const donne = rep.cases?.[i]?.[j] ?? "";
       const attendu = sol?.cases?.[i]?.[j];
-      const classe = sol ? (accepte(attendu ?? "", donne) ? "ok" : "ko") : "";
+      const classe = sol ? classeNote(noteCase(attendu ?? "", donne)) : "";
       return { texte: donne === "" ? "·" : donne, classe };
     }) + "</div>";
   }
   if (q.type === "trous") {
     return '<div class="exo-rendu texte-trous">' + trousHtml(d.texte, (k) => {
       const donne = rep[k] ?? "";
-      const classe = sol?.reponses ? (accepte(sol.reponses[k] ?? "", donne) ? "ok" : "ko") : "";
+      const classe = sol?.reponses ? classeNote(noteCase(sol.reponses[k] ?? "", donne)) : "";
       return '<span class="mot-rendu ' + classe + '">' + (donne ? echapper(donne) : "…") + "</span>";
     }) + "</div>";
   }
@@ -389,10 +409,14 @@ function trousHtml(texte, fabrique) {
   return String(texte ?? "").split(/\{(\d+)\}/).map((morceau, i) => (i % 2 === 1 ? fabrique(morceau) : echapper(morceau))).join("");
 }
 
-// Sur telephone, un tableau large (4 colonnes ou plus, en-tetes longs) est empile : une carte par ligne
+// Sur telephone, un tableau qui risque de deborder (3 colonnes ou plus avec du texte un peu long,
+// ou beaucoup de colonnes) est empile : une carte par ligne
 function classeEmpile(d) {
   const cols = d.colonnes ?? [];
-  return cols.length >= 4 && cols.some((c) => String(c).length > 5) ? " empile" : "";
+  const nbCol = cols.length + (d.etiquettes ? 1 : 0);
+  const textes = [...cols, ...(d.cases ?? []).flat().filter((c) => c !== null)];
+  const long = textes.some((t) => String(t).length > 6);
+  return (nbCol >= 3 && long) || nbCol >= 9 ? " empile" : "";
 }
 const etiquetteCol = (cols, j) => ' data-label="' + echapper(cols[j] ?? "") + '"';
 

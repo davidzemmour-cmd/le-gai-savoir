@@ -971,3 +971,12 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .option-papier { margin-right: 14px; white-space: nowrap; }
 .trou-court { min-width: 46px; }
 .option-papier .boite-lettre { display: inline-block; width: 22px; height: 22px; vertical-align: middle; }
+.mot-rendu.presque, .liste-rendu li.presque, .ligne-rendu.presque, .case-presque { color: #9A3412; background: #FFEDD5 !important; }
+
+/* Tableau a nombreuses colonnes courtes (ex. unites de longueur) : tient sur un telephone */
+@media screen and (max-width: 560px) {
+  .tableau-exo:not(.empile) th, .tableau-exo:not(.empile) td { min-width: 0; padding: 2px 1px; font-size: 13px; }
+  .tableau-exo:not(.empile) tbody th { min-width: 0; padding: 2px 4px; font-size: 12px; }
+  .tableau-exo:not(.empile) { min-width: 0; table-layout: fixed; }
+  .tableau-exo:not(.empile) .case-saisie { min-width: 0; padding: 0; font-size: 16px; }
+}
