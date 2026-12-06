@@ -64,7 +64,7 @@ export function lire(texte, langue, options = {}) {
   const enonces = morceaux.map((m, k) => {
     const u = new SpeechSynthesisUtterance(m);
     u.lang = langue;
-    u.rate = options.lent ? 0.4 : 0.9;
+    u.rate = options.lent ? 0.3 : 0.9;
     u.volume = 1;
     return u;
   });
