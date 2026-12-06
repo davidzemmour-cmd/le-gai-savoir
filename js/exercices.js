@@ -22,12 +22,13 @@
 // =====================================================================
 
 import { echapper } from "./outils.js";
+import { lire as lireTexte, arreter, oralDisponible, langueDictee } from "./oral.js";
 
-export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement", "probleme"];
+export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement", "probleme", "dictee"];
 export const estStructure = (q) => TYPES_STRUCTURES.includes(q.type);
 
 export function libelleType(type) {
-  return { tableau: "Tableau à compléter", trous: "Texte à trous", appariement: "À relier", classement: "À classer", probleme: "Problème" }[type] ?? "";
+  return { tableau: "Tableau à compléter", trous: "Texte à trous", appariement: "À relier", classement: "À classer", probleme: "Problème", dictee: "Dictée" }[type] ?? "";
 }
 
 // ---------- outils ----------
@@ -54,7 +55,9 @@ function accepte(attendu, donne) {
 function sansAccents(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 // Orthographe severe en francais uniquement : un accent oublie = faux. Ailleurs (langues comprises) : demi-point.
 let orthoStricte = false;
+let langueOrale = null;
 export function definirOrthographe(libelleMatiere) {
+  langueOrale = langueDictee(libelleMatiere);
   orthoStricte = /fran[cç]ais/i.test(String(libelleMatiere ?? ""));
 }
 function noteCase(attendu, donne) {
@@ -69,6 +72,27 @@ function noteCase(attendu, donne) {
   return meilleur;
 }
 const classeNote = (n) => (n === 1 ? "ok" : n > 0 ? "presque" : "ko");
+
+// Note d'une phrase de dictee, meme regle que le serveur : mot a mot, ponctuation et casse ignorees,
+// mot juste a l'accent pres = 0,5 (sauf en francais), mots en trop penalises
+function motsDictee(t) {
+  return String(t ?? "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.,;:!?¿¡"«»()[\]…–—]/g, " ")
+    .split(/\s+/).map((m) => m.replace(/^'+|'+$/g, "")).filter((m) => m !== "");
+}
+function noteDictee(attendu, donne) {
+  let meilleur = 0;
+  for (const v of Array.isArray(attendu) ? attendu : [attendu]) {
+    const a = motsDictee(v), b = motsDictee(donne);
+    if (!a.length || !b.length) continue;
+    const t = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      const m = a[i - 1] === b[j - 1] ? 1 : (!orthoStricte && sansAccents(a[i - 1]) === sansAccents(b[j - 1]) ? 0.5 : 0);
+      t[i][j] = Math.max(t[i - 1][j], t[i][j - 1], t[i - 1][j - 1] + m);
+    }
+    meilleur = Math.max(meilleur, t[a.length][b.length] / Math.max(a.length, b.length));
+  }
+  return meilleur;
+}
 
 function aDesValeurs(v) {
   if (v == null) return false;
@@ -173,6 +197,20 @@ export function htmlSaisie(q, brouillon) {
           ">" + lettre(i) + "</option>").join("") + "</select></div>").join("") + "</div>";
   }
 
+  if (q.type === "dictee") {
+    const possible = oralDisponible() && langueOrale;
+    return '<div class="exo exo-dictee" data-exo="' + id + '" data-langue="' + echapper(langueOrale ?? "") + '">' +
+      (possible ? '<p class="aide">Appuyez sur « Écouter », puis écrivez la phrase exactement comme vous l\'entendez. Vous pouvez la réécouter.</p>'
+        : '<p class="aide">Cet appareil ne sait pas lire à voix haute : demandez à un parent de vous dicter les phrases.</p>') +
+      '<ol class="parties">' + (d.phrases ?? []).map((p, n) =>
+        '<li class="partie"><div class="boutons-dictee">' + (possible
+          ? '<button type="button" class="btn-ecoute" data-audio="' + echapper(p.audio) + '">🔊 Écouter</button>' +
+            '<button type="button" class="btn-ecoute lent" data-audio="' + echapper(p.audio) + '" data-lent="1">🐢 Lentement</button>'
+          : "") + "</div>" +
+        '<textarea class="dictee-saisie" rows="2" data-p="' + echapper(p.id) + '" aria-label="Phrase ' + (n + 1) + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        echapper(saved[p.id] ?? "") + "</textarea></li>").join("") + "</ol></div>";
+  }
+
   if (q.type === "probleme") {
     return '<div class="exo exo-probleme" data-exo="' + id + '"><ol class="parties">' + (d.parties ?? []).map((p) => {
       const v = saved[p.id];
@@ -209,6 +247,12 @@ export function htmlSaisie(q, brouillon) {
 // Branche les fleches du classement ; renvoie rien. A appeler apres l'insertion du HTML.
 export function brancherExercices(racine, lectureSeule = false) {
   if (!racine) return;
+  racine.querySelectorAll(".exo-dictee").forEach((bloc) => {
+    bloc.querySelectorAll(".btn-ecoute").forEach((b) => {
+      if (lectureSeule) { b.disabled = true; return; }
+      b.addEventListener("click", () => lireTexte(b.dataset.audio, bloc.dataset.langue, { lent: b.dataset.lent === "1" }));
+    });
+  });
   racine.querySelectorAll(".exo-classement").forEach((bloc) => {
     const liste = bloc.querySelector(".liste-classement");
     const numeroter = () => liste.querySelectorAll("li").forEach((li, i) => { li.querySelector(".rang").textContent = i + 1; });
@@ -246,6 +290,9 @@ export function lireSaisie(q) {
   } else if (q.type === "appariement") {
     rep = {};
     bloc.querySelectorAll("select[data-g]").forEach((s) => { rep[s.dataset.g] = s.value; });
+  } else if (q.type === "dictee") {
+    rep = {};
+    bloc.querySelectorAll(".dictee-saisie").forEach((t) => { rep[t.dataset.p] = t.value.trim(); });
   } else if (q.type === "probleme") {
     rep = {};
     bloc.querySelectorAll(".part-saisie").forEach((el) => {
@@ -286,6 +333,10 @@ export function htmlPapier(q) {
       '</div><ol class="propositions" type="A">' + (d.droite ?? []).map((x, i) =>
         '<li><span class="lettre">' + lettre(i) + "</span> " + echapper(x.texte) + "</li>").join("") +
       '</ol></div><p class="aide">Écrivez dans chaque case la lettre qui correspond.</p>';
+  }
+  if (q.type === "dictee") {
+    return '<p class="aide">Un parent lit chaque phrase à voix haute (deux fois). Écrivez-la exactement comme vous l\'entendez.</p><ol class="parties parties-papier">' +
+      (d.phrases ?? []).map(() => '<li class="partie"><div class="ligne-dictee"></div><div class="ligne-dictee"></div></li>').join("") + "</ol>";
   }
   if (q.type === "probleme") {
     return '<ol class="parties parties-papier">' + (d.parties ?? []).map((p) => {
@@ -345,6 +396,14 @@ export function htmlReponseEleve(q) {
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "<i>pas de choix</i>") + "</div>";
     }).join("") + "</div>";
   }
+  if (q.type === "dictee") {
+    return '<div class="exo-rendu"><ol class="parties">' + (d.phrases ?? []).map((p, n) => {
+      const donne = rep[p.id] ?? "";
+      const note = sol?.phrases ? noteDictee(sol.phrases[p.id] ?? p.audio, donne) : -1;
+      const classe = note < 0 ? "" : note >= 1 ? "ok" : note > 0 ? "presque" : "ko";
+      return '<li class="partie ligne-rendu ' + classe + '">' + (String(donne).trim() ? echapper(donne) : "<i>pas de réponse</i>") + "</li>";
+    }).join("") + "</ol></div>";
+  }
   if (q.type === "probleme") {
     return '<div class="exo-rendu"><ol class="parties">' + (d.parties ?? []).map((p) => {
       const donne = rep[p.id];
@@ -380,6 +439,9 @@ export function htmlCorrige(q) {
       return '<div class="corrige-ligne"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + " → " +
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "") + "</div>";
     }).join("");
+  } else if (q.type === "dictee") {
+    corps = '<ol class="parties">' + (d.phrases ?? []).map((p) => '<li class="partie"><b class="reponse-juste">' +
+      echapper(premier(sol.phrases?.[p.id]) || p.audio) + "</b></li>").join("") + "</ol>";
   } else if (q.type === "probleme") {
     corps = '<ol class="parties">' + (d.parties ?? []).map((p) =>
       '<li class="partie"><div class="consigne-partie">' + echapper(p.consigne) + '</div><b class="reponse-juste">' +
@@ -388,7 +450,7 @@ export function htmlCorrige(q) {
     corps = '<ol class="liste-rendu">' + (sol.ordre ?? []).map((id) => "<li>" + echapper(textePar(d.elements, id)) + "</li>").join("") + "</ol>";
   }
   return '<div class="corrige-entete">Corrigé</div>' + corps +
-    (sol.texte ? '<div class="corrige-ligne explication">' + echapper(sol.texte) + "</div>" : "");
+    (sol.texte && q.type !== "dictee" ? '<div class="corrige-ligne explication">' + echapper(sol.texte) + "</div>" : "");
 }
 
 // Texte brut du corrige (cartes de revision, par exemple)

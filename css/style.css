@@ -988,3 +988,11 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .ecoutable.en-lecture { background: #FEF3C7; }
 #btnEcouterSelection { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 50; padding: 12px 18px; font: 800 16px var(--corps); background: var(--encre); color: #fff; border: none; border-radius: 28px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 @media print { .ecoutable::after, #btnEcouterSelection { display: none !important; } .ecoutable { border-bottom: none; } }
+
+/* Dictee */
+.boutons-dictee { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.btn-ecoute { height: 46px; padding: 0 14px; font: 800 16px var(--corps); background: var(--encre-claire); color: var(--encre-foncee); border: 2px solid var(--encre); border-radius: 0; cursor: pointer; }
+.btn-ecoute:disabled { opacity: .5; }
+.dictee-saisie { width: 100%; box-sizing: border-box; border: 1.5px solid var(--encre); background: #FFFEF5; padding: 8px 10px; font: 700 17px var(--corps); color: var(--encre); resize: vertical; border-radius: 0; }
+.dictee-saisie:focus { outline: 3px solid var(--encre); outline-offset: -3px; background: var(--encre-claire); }
+.ligne-dictee { height: 34px; border-bottom: 1.5px solid #111827; }

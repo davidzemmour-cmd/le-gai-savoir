@@ -16,6 +16,12 @@ export function langueDeMatiere(libelle) {
   return null;
 }
 
+// Langue d'une dictee : les langues ci-dessus, et le francais (dictee classique)
+export function langueDictee(libelle) {
+  if (/fran[cç]ais/i.test(String(libelle ?? ""))) return "fr-FR";
+  return langueDeMatiere(libelle);
+}
+
 export const oralDisponible = () => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
 let enCours = null;
