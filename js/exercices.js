@@ -79,11 +79,11 @@ export function htmlSaisie(q, brouillon) {
     const lignes = (d.cases ?? []).map((ligne, i) =>
       "<tr>" + (d.etiquettes ? '<th scope="row">' + echapper(d.etiquettes[i] ?? "") + "</th>" : "") +
       ligne.map((c, j) => c === null
-        ? '<td class="a-remplir"><input type="text" class="case-saisie" data-i="' + i + '" data-j="' + j +
+        ? '<td class="a-remplir"' + etiquetteCol(cols, j) + '><input type="text" class="case-saisie" data-i="' + i + '" data-j="' + j +
           '" value="' + echapper(saved.cases?.[i]?.[j] ?? "") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ligne ' +
           (i + 1) + ", colonne " + echapper(cols[j] ?? j + 1) + '"></td>'
-        : '<td class="donnee">' + echapper(c) + "</td>").join("") + "</tr>").join("");
-    return '<div class="exo exo-tableau" data-exo="' + id + '"><div class="defilement"><table class="tableau-exo"><thead><tr>' +
+        : '<td class="donnee"' + etiquetteCol(cols, j) + ">" + echapper(c) + "</td>").join("") + "</tr>").join("");
+    return '<div class="exo exo-tableau" data-exo="' + id + '"><div class="defilement"><table class="tableau-exo' + classeEmpile(d) + '"><thead><tr>' +
       (d.etiquettes ? "<th></th>" : "") + cols.map((c) => "<th>" + echapper(c) + "</th>").join("") +
       "</tr></thead><tbody>" + lignes + "</tbody></table></div></div>";
   }
@@ -294,15 +294,22 @@ function trousHtml(texte, fabrique) {
   return String(texte ?? "").split(/\{(\d+)\}/).map((morceau, i) => (i % 2 === 1 ? fabrique(morceau) : echapper(morceau))).join("");
 }
 
+// Sur telephone, un tableau large (4 colonnes ou plus, en-tetes longs) est empile : une carte par ligne
+function classeEmpile(d) {
+  const cols = d.colonnes ?? [];
+  return cols.length >= 4 && cols.some((c) => String(c).length > 5) ? " empile" : "";
+}
+const etiquetteCol = (cols, j) => ' data-label="' + echapper(cols[j] ?? "") + '"';
+
 // Tableau en lecture seule ; cellule(i, j) -> { texte, classe } pour les cases a remplir
 function tableauRendu(d, cellule) {
   const cols = d.colonnes ?? [];
-  return '<div class="defilement"><table class="tableau-exo rendu"><thead><tr>' + (d.etiquettes ? "<th></th>" : "") +
+  return '<div class="defilement"><table class="tableau-exo rendu' + classeEmpile(d) + '"><thead><tr>' + (d.etiquettes ? "<th></th>" : "") +
     cols.map((c) => "<th>" + echapper(c) + "</th>").join("") + "</tr></thead><tbody>" +
     (d.cases ?? []).map((ligne, i) => "<tr>" + (d.etiquettes ? '<th scope="row">' + echapper(d.etiquettes[i] ?? "") + "</th>" : "") +
       ligne.map((c, j) => {
-        if (c !== null) return '<td class="donnee">' + echapper(c) + "</td>";
+        if (c !== null) return '<td class="donnee"' + etiquetteCol(cols, j) + ">" + echapper(c) + "</td>";
         const x = cellule(i, j);
-        return '<td class="a-remplir ' + (x.classe ? "case-" + x.classe : "") + '">' + echapper(x.texte) + "</td>";
+        return '<td class="a-remplir ' + (x.classe ? "case-" + x.classe : "") + '"' + etiquetteCol(cols, j) + ">" + echapper(x.texte) + "</td>";
       }).join("") + "</tr>").join("") + "</tbody></table></div>";
 }

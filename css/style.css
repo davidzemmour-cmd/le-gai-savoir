@@ -936,3 +936,16 @@ dialog.camera.eclair video { opacity: 0.3; }
   .tableau-exo, .tableau-exo th, .tableau-exo td { border-color: #111827 !important; }
   .case-ok, .case-ko, .mot-rendu.ok, .mot-rendu.ko { background: none !important; }
 }
+
+/* Tableaux larges sur telephone : une carte par ligne (la page ne defile plus lateralement) */
+@media screen and (max-width: 560px) {
+  .tableau-exo.empile, .tableau-exo.empile tbody, .tableau-exo.empile tr, .tableau-exo.empile td, .tableau-exo.empile th { display: block; width: 100%; min-width: 0; }
+  .tableau-exo.empile { border: none; background: transparent; }
+  .tableau-exo.empile thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tableau-exo.empile tr { border: 1.5px solid var(--encre); margin-bottom: 10px; background: #FFFFFF; }
+  .tableau-exo.empile tbody th { height: auto; border: none; background: var(--encre-claire); color: var(--encre-foncee); padding: 8px 10px; font-size: 15px; }
+  .tableau-exo.empile td { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: auto; min-height: 46px; border: none; border-top: 1px solid #CBD5E1; padding: 4px 10px; text-align: right; }
+  .tableau-exo.empile td::before { content: attr(data-label); flex: 0 0 46%; text-align: left; font-weight: 700; font-size: 14px; color: var(--encre-foncee); }
+  .tableau-exo.empile td.a-remplir { padding: 4px 10px; }
+  .tableau-exo.empile .case-saisie { flex: 1 1 auto; width: auto; min-width: 0; border: 1.5px solid var(--encre); background: #FFFEF5; }
+}
