@@ -27,7 +27,9 @@ export const oralDisponible = () => typeof window !== "undefined" && "speechSynt
 // ---- Choix de la voix (auto / femme / homme) ------------------------------------------
 // Le navigateur ne donne pas le genre d'une voix : on le devine d'apres son nom.
 const PRENOMS_F = /\b(samantha|kate|serena|martha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|zo[eë]|amelie|am[eé]lie|audrey|aurelie|aur[eé]lie|marie|monica|m[oó]nica|paulina|marisol|helena|anna|alice|federica|elsa|melina|nora|laura|sara|joana|milena|ioana|female|femme|femenin|weiblich|petra|marlene|vicki|ellen|claire|lekha|lucia|luciana|google fran[cç]ais|google uk english female|google espa[nñ]ol)\b/i;
-const PRENOMS_M = /\b(daniel|oliver|alex|fred|arthur|aaron|gordon|rishi|thomas|nicolas|jorge|diego|juan|carlos|luca|cosimo|xander|markus|stefanos|nikos|reed|eddy|male|homme|masculino|m[aä]nnlich|yannick|jacques|henri|paul|felix|reed|rocko|grandpa|ralph|bruce|junior)\b/i;
+const PRENOMS_M = /\b(daniel|oliver|alex|fred|arthur|aaron|gordon|rishi|thomas|nicolas|jorge|diego|juan|carlos|luca|cosimo|xander|markus|stefanos|nikos|reed|eddy|male|homme|masculino|m[aä]nnlich|yannick|jacques|henri|paul|felix)\b/i;
+// Voix "fantaisie" de l'iPhone (a ne jamais choisir)
+const VOIX_FANTAISIE = /\b(albert|bahh|bad news|good news|bells|boing|bubbles|cellos|wobble|fred|junior|kathy|organ|superstar|ralph|trinoides|whisper|zarvox|mauvaises nouvelles|bonnes nouvelles|cloches|bulles|violoncelles|bouffon|orgue|trino[iï]des|murmure|jester|deranged|hysterical|princess|agnes|bruce|vicki)\b/i;
 const CLE_VOIX = "gaiSavoirVoix";
 
 export function genreVoix(voix) {
@@ -38,13 +40,30 @@ export function genreVoix(voix) {
   return null;
 }
 
-function voixDeLangue(langue) {
+function toutesLesVoix() {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
-  const toutes = window.speechSynthesis.getVoices?.() ?? [];
-  const l = String(langue).toLowerCase().replace("_", "-");
+  return (window.speechSynthesis.getVoices?.() ?? []).filter((v) => !VOIX_FANTAISIE.test(String(v.name)));
+}
+const normLang = (l) => String(l).toLowerCase().replace("_", "-");
+
+// Accents voisins quand la langue demandee n'a pas de voix du genre voulu (ex. anglais britannique)
+const VOISINS = { "en-gb": ["en-us", "en-ie", "en-au", "en-za", "en-in"] };
+
+// Voix du genre voulu : meme langue d'abord, puis accent voisin de la meme langue
+function chercherVoix(langue, genre) {
+  const toutes = toutesLesVoix();
+  const l = normLang(langue);
   const base = l.split("-")[0];
-  const exactes = toutes.filter((v) => String(v.lang).toLowerCase().replace("_", "-") === l);
-  return exactes.length ? exactes : toutes.filter((v) => String(v.lang).toLowerCase().replace("_", "-").split("-")[0] === base);
+  const ok = (v) => genreVoix(v) === genre;
+  const exacte = toutes.find((v) => normLang(v.lang) === l && ok(v));
+  if (exacte) return { voix: exacte, autreAccent: false };
+  const ordre = VOISINS[l] ?? [];
+  for (const r of ordre) {
+    const v = toutes.find((x) => normLang(x.lang) === r && ok(x));
+    if (v) return { voix: v, autreAccent: true };
+  }
+  const v = toutes.find((x) => normLang(x.lang).split("-")[0] === base && ok(x));
+  return v ? { voix: v, autreAccent: normLang(v.lang) !== l } : null;
 }
 
 export function voixChoisie() {
@@ -58,13 +77,13 @@ function enregistrerVoix(v) {
 function trouverVoix(langue) {
   const choix = voixChoisie();
   if (choix === "auto") return null;
-  return voixDeLangue(langue).find((v) => genreVoix(v) === choix) ?? null;
+  return chercherVoix(langue, choix)?.voix ?? null;
 }
 
-// Quelles voix existent pour cette langue ? {femme, homme}
+// Quelles voix existent pour cette langue ? {femme, homme} = voix trouvee ou null
 export function voixDisponibles(langue) {
-  const liste = voixDeLangue(langue);
-  return { femme: liste.some((v) => genreVoix(v) === "femme"), homme: liste.some((v) => genreVoix(v) === "homme") };
+  const f = chercherVoix(langue, "femme"), h = chercherVoix(langue, "homme");
+  return { femme: !!f, homme: !!h, femmeAutreAccent: !!f?.autreAccent, hommeAutreAccent: !!h?.autreAccent };
 }
 
 // Petit selecteur "Voix : Auto / Femme / Homme" ; renvoie null si l'appareil ne liste aucune voix
@@ -78,7 +97,7 @@ export function creerChoixVoix(langue) {
     boite.hidden = false;
     let actuel = voixChoisie();
     if (actuel !== "auto" && !dispo[actuel]) actuel = "auto";
-    boite.innerHTML = '<span>Voix :</span>' + [["auto", "Automatique"], ["femme", "Femme"], ["homme", "Homme"]].map(([k, t]) =>
+    boite.innerHTML = '<span>Voix :</span>' + [["auto", "Automatique"], ["femme", "Femme" + (dispo.femmeAutreAccent ? " (autre accent)" : "")], ["homme", "Homme" + (dispo.hommeAutreAccent ? " (autre accent)" : "")]].map(([k, t]) =>
       '<button type="button" data-v="' + k + '" class="' + (k === actuel ? "actif" : "") + '"' + (k !== "auto" && !dispo[k] ? " disabled" : "") + ">" + t + "</button>").join("");
   };
   boite.addEventListener("click", (e) => {
@@ -135,7 +154,7 @@ export function lire(texte, langue, options = {}) {
     const u = new SpeechSynthesisUtterance(m);
     u.lang = langue;
     const voix = trouverVoix(langue);
-    if (voix) u.voice = voix;
+    if (voix) { u.voice = voix; u.lang = voix.lang; }
     u.rate = options.lent ? 0.3 : 0.9;
     u.volume = 1;
     return u;
