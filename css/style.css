@@ -981,3 +981,10 @@ select.part-saisie { width: 100%; max-width: 320px; }
   .tableau-exo:not(.empile) .case-saisie { min-width: 0; padding: 0; font-size: 16px; }
 }
 .trou-saisie { min-width: 90px; max-width: 100%; }
+
+/* Oral : exemples a ecouter dans les lecons et fiches de langue */
+.ecoutable { cursor: pointer; border-bottom: 2px dotted var(--ocre-fonce); }
+.ecoutable::after { content: " 🔊"; font-size: 0.8em; font-style: normal; }
+.ecoutable.en-lecture { background: #FEF3C7; }
+#btnEcouterSelection { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 50; padding: 12px 18px; font: 800 16px var(--corps); background: var(--encre); color: #fff; border: none; border-radius: 28px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+@media print { .ecoutable::after, #btnEcouterSelection { display: none !important; } .ecoutable { border-bottom: none; } }

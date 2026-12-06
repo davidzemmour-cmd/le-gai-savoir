@@ -2,6 +2,7 @@
 // Le Gai Savoir - ecrans "Lecon" et "Fiche de revision" (imprimables)
 // =====================================================================
 
+import { brancherEcoute } from "../oral.js";
 import { echapper } from "../outils.js";
 import {
   etat, miseEnPage, entete, markdown, figure, blocSources, libelleMatiere, libelleNiveau,
@@ -149,6 +150,7 @@ export async function ecranLecon(id) {
     "</article>" +
     barreActions(l.profil_id, l));
   brancherImpression();
+  brancherEcoute(document.querySelector(".texte-cours"), matiere);
   brancherBoutonMessage({ type: "lecon", id: l.id, titre }, l.profil_id);
   brancherVerification("lecon", l.id, () => ecranLecon(l.id));
   brancherSuites("lecon", l, titre);
@@ -199,7 +201,7 @@ export async function ecranFiche(id) {
 
   if (liste(c.exemples).length) {
     corps += '<section class="rubrique"><h2>Exemples</h2><ul class="exemples">' +
-      liste(c.exemples).map((e) => "<li><b>" + echapper(e.exemple) + "</b>" +
+      liste(c.exemples).map((e) => '<li><b class="phrase-etrangere">' + echapper(e.exemple) + "</b>" +
         (e.explication ? "<br><span>" + echapper(e.explication) + "</span>" : "") + "</li>").join("") + "</ul></section>";
   }
 
@@ -235,6 +237,7 @@ export async function ecranFiche(id) {
     "</article>" +
     barreActions(f.profil_id, f));
   brancherImpression();
+  brancherEcoute(document.querySelector(".document-imprimable.fiche"), matiere);
   brancherBoutonMessage({ type: "fiche", id: f.id, titre: c.titre || f.theme }, f.profil_id);
   brancherVerification("fiche", f.id, () => ecranFiche(f.id));
   brancherSuites("fiche", f, c.titre || f.theme);
