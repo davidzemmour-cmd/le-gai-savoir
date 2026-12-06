@@ -22,7 +22,7 @@
 // =====================================================================
 
 import { echapper } from "./outils.js";
-import { lire as lireTexte, arreter, oralDisponible, langueDictee } from "./oral.js";
+import { lire as lireTexte, arreter, oralDisponible, langueDictee, creerChoixVoix } from "./oral.js";
 
 export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement", "probleme", "dictee"];
 export const estStructure = (q) => TYPES_STRUCTURES.includes(q.type);
@@ -248,6 +248,10 @@ export function htmlSaisie(q, brouillon) {
 export function brancherExercices(racine, lectureSeule = false) {
   if (!racine) return;
   racine.querySelectorAll(".exo-dictee").forEach((bloc) => {
+    if (!lectureSeule && bloc.dataset.langue && !bloc.querySelector(".choix-voix")) {
+      const c = creerChoixVoix(bloc.dataset.langue);
+      if (c) bloc.insertBefore(c, bloc.querySelector("ol"));
+    }
     bloc.querySelectorAll(".btn-ecoute").forEach((b) => {
       if (lectureSeule) { b.disabled = true; return; }
       b.addEventListener("click", () => lireTexte(b.dataset.audio, bloc.dataset.langue, { lent: b.dataset.lent === "1" }));

@@ -24,6 +24,76 @@ export function langueDictee(libelle) {
 
 export const oralDisponible = () => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
+// ---- Choix de la voix (auto / femme / homme) ------------------------------------------
+// Le navigateur ne donne pas le genre d'une voix : on le devine d'apres son nom.
+const PRENOMS_F = /\b(samantha|kate|serena|martha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|zo[eë]|amelie|am[eé]lie|audrey|aurelie|aur[eé]lie|marie|monica|m[oó]nica|paulina|marisol|helena|anna|alice|federica|elsa|melina|nora|laura|sara|joana|milena|ioana|female|femme|femenin|weiblich|petra|marlene|vicki|ellen|claire|lekha|lucia|luciana|google fran[cç]ais|google uk english female|google espa[nñ]ol)\b/i;
+const PRENOMS_M = /\b(daniel|oliver|alex|fred|arthur|aaron|gordon|rishi|thomas|nicolas|jorge|diego|juan|carlos|luca|cosimo|xander|markus|stefanos|nikos|reed|eddy|male|homme|masculino|m[aä]nnlich|yannick|jacques|henri|paul|felix|reed|rocko|grandpa|ralph|bruce|junior)\b/i;
+const CLE_VOIX = "gaiSavoirVoix";
+
+export function genreVoix(voix) {
+  const n = String(voix?.name ?? "");
+  if (/\bmale\b/i.test(n) && !/female/i.test(n)) return "homme";
+  if (PRENOMS_F.test(n)) return "femme";
+  if (PRENOMS_M.test(n)) return "homme";
+  return null;
+}
+
+function voixDeLangue(langue) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+  const toutes = window.speechSynthesis.getVoices?.() ?? [];
+  const l = String(langue).toLowerCase().replace("_", "-");
+  const base = l.split("-")[0];
+  const exactes = toutes.filter((v) => String(v.lang).toLowerCase().replace("_", "-") === l);
+  return exactes.length ? exactes : toutes.filter((v) => String(v.lang).toLowerCase().replace("_", "-").split("-")[0] === base);
+}
+
+export function voixChoisie() {
+  try { return localStorage.getItem(CLE_VOIX) || "auto"; } catch { return "auto"; }
+}
+function enregistrerVoix(v) {
+  try { localStorage.setItem(CLE_VOIX, v); } catch { /* sans importance */ }
+}
+
+// Voix a utiliser pour cette langue selon le choix ; null = laisser l'appareil choisir
+function trouverVoix(langue) {
+  const choix = voixChoisie();
+  if (choix === "auto") return null;
+  return voixDeLangue(langue).find((v) => genreVoix(v) === choix) ?? null;
+}
+
+// Quelles voix existent pour cette langue ? {femme, homme}
+export function voixDisponibles(langue) {
+  const liste = voixDeLangue(langue);
+  return { femme: liste.some((v) => genreVoix(v) === "femme"), homme: liste.some((v) => genreVoix(v) === "homme") };
+}
+
+// Petit selecteur "Voix : Auto / Femme / Homme" ; renvoie null si l'appareil ne liste aucune voix
+export function creerChoixVoix(langue) {
+  if (!oralDisponible() || !langue) return null;
+  const boite = document.createElement("div");
+  boite.className = "choix-voix ne-pas-imprimer";
+  const dessiner = () => {
+    const dispo = voixDisponibles(langue);
+    if (!dispo.femme && !dispo.homme) { boite.hidden = true; return; }
+    boite.hidden = false;
+    let actuel = voixChoisie();
+    if (actuel !== "auto" && !dispo[actuel]) actuel = "auto";
+    boite.innerHTML = '<span>Voix :</span>' + [["auto", "Automatique"], ["femme", "Femme"], ["homme", "Homme"]].map(([k, t]) =>
+      '<button type="button" data-v="' + k + '" class="' + (k === actuel ? "actif" : "") + '"' + (k !== "auto" && !dispo[k] ? " disabled" : "") + ">" + t + "</button>").join("");
+  };
+  boite.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b || b.disabled) return;
+    enregistrerVoix(b.dataset.v);
+    document.querySelectorAll(".choix-voix").forEach((x) => x.dispatchEvent(new Event("redessiner")));
+  });
+  boite.addEventListener("redessiner", dessiner);
+  dessiner();
+  // Certains navigateurs chargent leurs voix un peu plus tard
+  window.speechSynthesis.addEventListener?.("voiceschanged", dessiner);
+  return boite;
+}
+
 let enCours = null;
 let derniereFin = 0; // heure de la fin de la derniere lecture (pour reveiller le son si besoin)
 
@@ -64,6 +134,8 @@ export function lire(texte, langue, options = {}) {
   const enonces = morceaux.map((m, k) => {
     const u = new SpeechSynthesisUtterance(m);
     u.lang = langue;
+    const voix = trouverVoix(langue);
+    if (voix) u.voice = voix;
     u.rate = options.lent ? 0.3 : 0.9;
     u.volume = 1;
     return u;
@@ -88,6 +160,8 @@ export function lire(texte, langue, options = {}) {
     if (Date.now() - derniereFin > 6000) {
       const reveil = new SpeechSynthesisUtterance("hm");
       reveil.lang = langue;
+      const vr = trouverVoix(langue);
+      if (vr) reveil.voice = vr;
       reveil.volume = 0.01;
       reveil.rate = 2;
       synth.speak(reveil);
@@ -105,6 +179,11 @@ export function lire(texte, langue, options = {}) {
 export function brancherEcoute(racine, libelle) {
   const langue = langueDeMatiere(libelle);
   if (!racine || !langue || !oralDisponible()) return;
+
+  if (!document.querySelector(".choix-voix-lecon")) {
+    const c = creerChoixVoix(langue);
+    if (c) { c.classList.add("choix-voix-lecon"); racine.insertAdjacentElement("beforebegin", c); }
+  }
 
   racine.querySelectorAll("em, .phrase-etrangere").forEach((el) => {
     if (!el.textContent.trim()) return;
