@@ -155,7 +155,7 @@ export function lire(texte, langue, options = {}) {
     u.lang = langue;
     const voix = trouverVoix(langue);
     if (voix) { u.voice = voix; u.lang = voix.lang; }
-    u.rate = options.lent ? 0.3 : 0.9;
+    u.rate = options.lent ? 0.2 : 0.9;
     u.volume = 1;
     return u;
   });
