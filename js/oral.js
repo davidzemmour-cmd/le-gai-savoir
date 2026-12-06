@@ -31,17 +31,48 @@ export function arreter() {
   enCours = null;
 }
 
+// Message discret quand le son ne part pas (iPhone : interrupteur silencieux, volume, voix absente)
+function signalerSilence() {
+  let m = document.getElementById("msgSilence");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "msgSilence";
+    m.className = "ne-pas-imprimer";
+    m.setAttribute("role", "status");
+    m.textContent = "Pas de son ? Vérifiez que le téléphone n'est pas en mode silencieux (petit interrupteur sur le côté de l'iPhone) et que le volume est levé.";
+    m.addEventListener("click", () => { m.hidden = true; });
+    document.body.appendChild(m);
+  }
+  m.hidden = false;
+  clearTimeout(signalerSilence.t);
+  signalerSilence.t = setTimeout(() => { m.hidden = true; }, 9000);
+}
+
 // Lit un texte. options : { lent, fin } ; renvoie false si l'appareil ne sait pas lire.
+// Sur iPhone : speak() doit partir directement du geste de l'utilisateur, et un cancel()
+// immediatement suivi d'un speak() peut annuler la lecture : on n'annule que si necessaire.
 export function lire(texte, langue, options = {}) {
   if (!oralDisponible() || !String(texte ?? "").trim()) return false;
   const synth = window.speechSynthesis;
-  synth.cancel();
+  const occupe = synth.speaking || synth.pending;
+  if (occupe) synth.cancel();
+  if (synth.paused) synth.resume();
   const u = new SpeechSynthesisUtterance(String(texte).replace(/\s+/g, " ").trim());
   u.lang = langue;
   u.rate = options.lent ? 0.6 : 0.9;
-  u.onend = u.onerror = () => { enCours = null; if (options.fin) options.fin(); };
+  u.volume = 1;
+  let demarre = false;
+  u.onstart = () => { demarre = true; };
+  u.onend = () => { enCours = null; if (options.fin) options.fin(); };
+  u.onerror = (e) => {
+    enCours = null;
+    if (options.fin) options.fin();
+    if (e && e.error && !/canceled|interrupted/.test(e.error)) signalerSilence();
+  };
   enCours = u;
-  synth.speak(u);
+  // Apres un cancel(), iOS a besoin d'un court instant avant le speak() suivant
+  if (occupe) setTimeout(() => synth.speak(u), 120); else synth.speak(u);
+  setTimeout(() => { if (!demarre && enCours === u && !synth.speaking) signalerSilence(); }, 2500);
   return true;
 }
 

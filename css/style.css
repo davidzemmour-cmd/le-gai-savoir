@@ -998,3 +998,6 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .ligne-dictee { height: 34px; border-bottom: 1.5px solid #111827; }
 .btn-ecoute.petit { height: 36px; padding: 0 10px; font-size: 15px; margin-left: 4px; }
 @media print { .btn-ecoute { display: none; } }
+#msgSilence { position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 60; padding: 12px 14px; background: #FFF7D6; color: #7C2D12; border: 2px solid #B45309; font: 700 15px var(--corps); }
+#msgSilence[hidden] { display: none; }
+@media print { #msgSilence { display: none; } }
