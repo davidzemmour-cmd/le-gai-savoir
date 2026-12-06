@@ -157,7 +157,7 @@ export function htmlSaisie(q, brouillon) {
   if (q.type === "trous") {
     return '<div class="exo exo-trous" data-exo="' + id + '">' + banqueHtml(d) +
       '<div class="texte-trous">' + trousHtml(d.texte, (k) =>
-        '<input type="text" class="trou-saisie" data-k="' + k + '" value="' + echapper(saved[k] ?? "") +
+        '<input type="text" class="trou-saisie" style="width:' + largeurTrou(d) + 'ch" data-k="' + k + '" value="' + echapper(saved[k] ?? "") +
         '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Trou ' + k + '">') + "</div></div>";
   }
 
@@ -402,6 +402,13 @@ export function texteCorrige(q) {
 function banqueHtml(d) {
   const mots = Array.isArray(d.banque) ? d.banque : [];
   return mots.length ? '<p class="banque"><b>Mots à placer :</b> ' + mots.map((m) => "<span>" + echapper(m) + "</span>").join("") + "</p>" : "";
+}
+
+// Largeur d'un trou (en caracteres) : au moins celle du plus long mot de la banque, sinon une largeur confortable
+function largeurTrou(d) {
+  const banque = Array.isArray(d.banque) ? d.banque : [];
+  const plus = banque.reduce((m, x) => Math.max(m, String(x).length), 0);
+  return Math.min(30, Math.max(12, plus + 4));
 }
 
 // Remplace {1}, {2}... dans le texte par ce que renvoie fabrique(numero)

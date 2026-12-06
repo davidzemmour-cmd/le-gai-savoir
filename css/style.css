@@ -980,3 +980,4 @@ select.part-saisie { width: 100%; max-width: 320px; }
   .tableau-exo:not(.empile) { min-width: 0; table-layout: fixed; }
   .tableau-exo:not(.empile) .case-saisie { min-width: 0; padding: 0; font-size: 16px; }
 }
+.trou-saisie { min-width: 90px; max-width: 100%; }
