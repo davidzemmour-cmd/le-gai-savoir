@@ -291,7 +291,7 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
         '<span class="points obtenus">' + nombre(q.points_obtenus) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         figure(q.illustration) +
-        '<div class="votre-reponse"><b>' + motReponse() + " :</b> ' +
+        '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +
         (String(q.reponse_donnee ?? "").trim() ? echapper(q.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
         (q.justification ? '<div class="remarque-prof">' + echapper(q.justification) + "</div>" : "") +
         '<div class="corrige"><div class="corrige-entete">' + (q.type === "qcm" ? "Bonne réponse" : "Corrigé") + "</div>" +
@@ -331,7 +331,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
         '<div class="entete-question"><span class="numero">' + q.ordre + ".</span>" +
         '<span class="points obtenus">' + nombre(r.points_obtenus ?? 0) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
-        '<div class="votre-reponse"><b>' + motReponse() + " :</b> ' +
+        '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +
         (String(r.reponse_donnee ?? "").trim() ? echapper(r.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
         (r.justification_correction ? '<div class="remarque-prof">' + echapper(r.justification_correction) + "</div>" : "") +
         "</section>";
