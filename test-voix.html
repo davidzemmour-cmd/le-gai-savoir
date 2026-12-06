@@ -27,8 +27,15 @@ const LANGUES = [
 const synth = window.speechSynthesis;
 const etat = document.getElementById("etat"), liste = document.getElementById("liste");
 if (!synth) { etat.innerHTML = '<span class="ko">Cet appareil ne sait pas lire à voix haute dans le navigateur.</span>'; }
+else {
+  const info = document.createElement("p");
+  info.id = "diag"; info.style.fontSize = "13px"; info.style.color = "#475569";
+  document.body.insertBefore(info, document.getElementById("liste"));
+}
 function dessiner(){
   const voix = synth ? synth.getVoices() : [];
+  const diag = document.getElementById("diag");
+  if (diag) diag.textContent = "Langues détectées : " + ([...new Set(voix.map(v => v.lang))].join(", ") || "aucune");
   etat.innerHTML = 'Voix trouvées : <b>' + voix.length + '</b>' + (voix.length ? "" : ' (patientez ou rechargez la page)');
   liste.innerHTML = "";
   for (const l of LANGUES) {
@@ -36,10 +43,11 @@ function dessiner(){
     const div = document.createElement("div"); div.className = "langue";
     div.innerHTML = '<h2>' + l.nom + '</h2><div class="phrase">' + l.phrase + '</div>' +
       (trouvees.length ? '<span class="ok">' + trouvees.length + ' voix disponible(s)</span>' : '<span class="ko">Aucune voix</span>');
+    // Le bouton existe toujours : sans voix listee, le navigateur choisit lui-meme une voix pour la langue
+    const b = document.createElement("button"); b.textContent = "Écouter";
+    b.onclick = () => lire(l.phrase, trouvees[0], l.codes[0]);
+    div.appendChild(b);
     if (trouvees.length) {
-      const b = document.createElement("button"); b.textContent = "Écouter";
-      b.onclick = () => lire(l.phrase, trouvees[0]);
-      div.appendChild(b);
       const info = document.createElement("div"); info.className = "voix";
       info.textContent = "Voix : " + trouvees.slice(0,4).map(v => v.name + " (" + v.lang + (v.localService ? ", sur l'appareil" : ", en ligne") + ")").join(" ; ");
       div.appendChild(info);
@@ -47,10 +55,11 @@ function dessiner(){
     liste.appendChild(div);
   }
 }
-function lire(texte, voix){
+function lire(texte, voix, code){
   synth.cancel();
   const u = new SpeechSynthesisUtterance(texte);
-  u.voice = voix; u.lang = voix.lang; u.rate = Number(document.getElementById("vitesse").value);
+  if (voix) u.voice = voix;
+  u.lang = voix ? voix.lang : code; u.rate = Number(document.getElementById("vitesse").value);
   synth.speak(u);
 }
 if (synth) { dessiner(); synth.onvoiceschanged = dessiner; }
