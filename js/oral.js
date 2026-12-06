@@ -59,17 +59,12 @@ export function lire(texte, langue, options = {}) {
   if (occupe) synth.cancel();
   if (synth.paused) synth.resume();
   const propre = String(texte).replace(/\s+/g, " ").trim();
-  // Lecture lente : certaines voix de l'iPhone ignorent la vitesse ; on decoupe donc en petits
-  // groupes de mots, dits separement (pause entre chaque) a vitesse reduite
-  const morceaux = [];
-  if (options.lent) {
-    const mots = propre.split(" ");
-    for (let k = 0; k < mots.length; k += 2) morceaux.push(mots.slice(k, k + 2).join(" "));
-  } else morceaux.push(propre);
+  // Une seule lecture, d'un seul tenant (un decoupage en mots hachait la phrase)
+  const morceaux = [propre];
   const enonces = morceaux.map((m, k) => {
     const u = new SpeechSynthesisUtterance(m);
     u.lang = langue;
-    u.rate = options.lent ? 0.45 : 0.9;
+    u.rate = options.lent ? 0.4 : 0.9;
     u.volume = 1;
     return u;
   });
