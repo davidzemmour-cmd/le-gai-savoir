@@ -58,34 +58,50 @@ export function lire(texte, langue, options = {}) {
   const occupe = synth.speaking || synth.pending;
   if (occupe) synth.cancel();
   if (synth.paused) synth.resume();
-  const u = new SpeechSynthesisUtterance(String(texte).replace(/\s+/g, " ").trim());
-  u.lang = langue;
-  u.rate = options.lent ? 0.6 : 0.9;
-  u.volume = 1;
+  const propre = String(texte).replace(/\s+/g, " ").trim();
+  // Lecture lente : certaines voix de l'iPhone ignorent la vitesse ; on decoupe donc en petits
+  // groupes de mots, dits separement (pause entre chaque) a vitesse reduite
+  const morceaux = [];
+  if (options.lent) {
+    const mots = propre.split(" ");
+    for (let k = 0; k < mots.length; k += 2) morceaux.push(mots.slice(k, k + 2).join(" "));
+  } else morceaux.push(propre);
+  const enonces = morceaux.map((m, k) => {
+    const u = new SpeechSynthesisUtterance(k === 0 ? ", , " + m : m);
+    u.lang = langue;
+    u.rate = options.lent ? 0.45 : 0.9;
+    u.volume = 1;
+    return u;
+  });
+  const u = enonces[0];
+  const derniere = enonces[enonces.length - 1];
   let demarre = false;
   u.onstart = () => { demarre = true; };
-  u.onend = () => { enCours = null; derniereFin = Date.now(); if (options.fin) options.fin(); };
-  u.onerror = (e) => {
-    enCours = null;
-    derniereFin = Date.now();
-    if (options.fin) options.fin();
-    if (e && e.error && !/canceled|interrupted/.test(e.error)) signalerSilence();
-  };
-  enCours = u;
-  // Apres un cancel(), iOS a besoin d'un court instant avant le speak() suivant
-  if (occupe) setTimeout(() => synth.speak(u), 120);
-  else {
-    // Son endormi (premiere lecture, ou plus de 6 s de silence) : un souffle muet le reveille,
+  derniere.onend = () => { enCours = null; derniereFin = Date.now(); if (options.fin) options.fin(); };
+  enonces.forEach((x) => {
+    x.onerror = (e) => {
+      enCours = null;
+      derniereFin = Date.now();
+      if (options.fin) options.fin();
+      if (e && e.error && !/canceled|interrupted/.test(e.error)) signalerSilence();
+    };
+  });
+  enCours = derniere;
+  const dire = () => {
+    // Son endormi (premiere lecture, ou plus de 6 s de silence) : un murmure reveille la sortie audio,
     // sinon le debut du premier mot est avale
     if (Date.now() - derniereFin > 6000) {
-      const reveil = new SpeechSynthesisUtterance(". ");
+      const reveil = new SpeechSynthesisUtterance("hm");
       reveil.lang = langue;
-      reveil.volume = 0;
+      reveil.volume = 0.01;
+      reveil.rate = 2;
       synth.speak(reveil);
     }
-    synth.speak(u);
-  }
-  setTimeout(() => { if (!demarre && enCours === u && !synth.speaking) signalerSilence(); }, 2500);
+    enonces.forEach((x) => synth.speak(x));
+  };
+  // Apres un cancel(), iOS a besoin d'un court instant avant le speak() suivant
+  if (occupe) setTimeout(dire, 120); else dire();
+  setTimeout(() => { if (!demarre && enCours === derniere && !synth.speaking) signalerSilence(); }, 2500);
   return true;
 }
 
