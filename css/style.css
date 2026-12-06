@@ -996,3 +996,5 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .dictee-saisie { width: 100%; box-sizing: border-box; border: 1.5px solid var(--encre); background: #FFFEF5; padding: 8px 10px; font: 700 17px var(--corps); color: var(--encre); resize: vertical; border-radius: 0; }
 .dictee-saisie:focus { outline: 3px solid var(--encre); outline-offset: -3px; background: var(--encre-claire); }
 .ligne-dictee { height: 34px; border-bottom: 1.5px solid #111827; }
+.btn-ecoute.petit { height: 36px; padding: 0 10px; font-size: 15px; margin-left: 4px; }
+@media print { .btn-ecoute { display: none; } }

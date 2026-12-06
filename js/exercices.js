@@ -440,8 +440,12 @@ export function htmlCorrige(q) {
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "") + "</div>";
     }).join("");
   } else if (q.type === "dictee") {
+    const ecoute = oralDisponible() && langueOrale;
     corps = '<ol class="parties">' + (d.phrases ?? []).map((p) => '<li class="partie"><b class="reponse-juste">' +
-      echapper(premier(sol.phrases?.[p.id]) || p.audio) + "</b></li>").join("") + "</ol>";
+      echapper(premier(sol.phrases?.[p.id]) || p.audio) + "</b>" + (ecoute
+        ? ' <button type="button" class="btn-ecoute petit" data-audio="' + echapper(p.audio) + '" data-langue="' + echapper(langueOrale) + '">🔊</button>' +
+          ' <button type="button" class="btn-ecoute petit" data-audio="' + echapper(p.audio) + '" data-langue="' + echapper(langueOrale) + '" data-lent="1">🐢</button>'
+        : "") + "</li>").join("") + "</ol>";
   } else if (q.type === "probleme") {
     corps = '<ol class="parties">' + (d.parties ?? []).map((p) =>
       '<li class="partie"><div class="consigne-partie">' + echapper(p.consigne) + '</div><b class="reponse-juste">' +
@@ -500,4 +504,12 @@ function tableauRendu(d, cellule) {
         const x = cellule(i, j);
         return '<td class="a-remplir ' + (x.classe ? "case-" + x.classe : "") + '"' + etiquetteCol(cols, j) + ">" + echapper(x.texte) + "</td>";
       }).join("") + "</tr>").join("") + "</tbody></table></div>";
+}
+
+// Reecoute dans la correction (boutons ajoutes apres coup dans les corriges)
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.(".corrige .btn-ecoute");
+    if (b) lireTexte(b.dataset.audio, b.dataset.langue, { lent: b.dataset.lent === "1" });
+  });
 }
