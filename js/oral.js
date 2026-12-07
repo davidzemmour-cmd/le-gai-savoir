@@ -194,6 +194,32 @@ export function lire(texte, langue, options = {}) {
   return true;
 }
 
+// ---- Que faire d'un passage en italique ? ---------------------------------------------
+// Les IA mettent parfois du francais en italique : on ne le lit pas avec une voix etrangere.
+const MOTS_PAR_TORTUE = 4; // la tortue n'apparait qu'a partir de ce nombre de mots
+
+const ACCENTS_FR = { en: /[àâçéèêëîïôùûœ]/i, de: /[àâçéèêëîïôùûœ]/i, es: /[àâçèêëîïôùûœ]/i, it: /[âçêëîïôûœ]/i };
+const MOTS_FR = {
+  commun: ["les", "des", "une", "aussi", "avec", "dans", "elle", "moins", "votre", "leur", "cette", "sont", "pas", "ou", "comparatif", "comparatifs", "superlatif", "superlatifs", "adjectif", "adjectifs", "adverbe", "adverbes", "verbe", "verbes"],
+  en: ["le", "la", "un", "est", "et", "du", "au", "il", "je", "nous", "vous", "que", "qui"],
+  de: ["le", "la", "un", "est", "et", "au", "il", "je", "nous", "vous", "que", "qui"],
+  es: ["est", "et", "du", "au", "il", "je", "nous", "vous", "qui"],
+  it: ["du", "au", "je", "nous", "vous"],
+};
+
+const motsDe = (texte) => String(texte ?? "").toLowerCase().match(/[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/gu) ?? [];
+
+export function estFrancais(texte, langue) {
+  const base = String(langue).slice(0, 2);
+  if (base === "el") return !/[\u0370-\u03ff\u1f00-\u1fff]/.test(texte); // grec : sans lettre grecque, ce n'est pas du grec
+  if (!ACCENTS_FR[base]) return false;
+  if (ACCENTS_FR[base].test(texte)) return true;
+  const liste = new Set([...MOTS_FR.commun, ...MOTS_FR[base]]);
+  return motsDe(texte).some((m) => liste.has(m) || (base !== "it" && /^(l|d|qu)['’]/.test(m)));
+}
+
+export const meriteTortue = (texte) => motsDe(texte).length >= MOTS_PAR_TORTUE;
+
 // Rend cliquables les exemples d'une lecon ou d'une fiche de langue, et propose
 // d'ecouter un texte selectionne. racine : element ; libelle : nom de la matiere.
 export function brancherEcoute(racine, libelle) {
@@ -206,15 +232,15 @@ export function brancherEcoute(racine, libelle) {
   }
 
   racine.querySelectorAll("em, .phrase-etrangere").forEach((el) => {
-    if (!el.textContent.trim()) return;
+    if (!el.textContent.trim() || estFrancais(el.textContent, langue)) return;
     el.classList.add("ecoutable");
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
     el.setAttribute("title", "Appuyez pour écouter");
     const jouer = (lent = false) => { if (!lire(el.textContent, langue, { lent, fin: () => el.classList.remove("en-lecture") })) return; document.querySelectorAll(".en-lecture").forEach((x) => x.classList.remove("en-lecture")); el.classList.add("en-lecture"); };
     el.addEventListener("click", () => jouer(false));
-    // Petite tortue juste apres la phrase : lecture lente
-    if (!el.nextElementSibling?.classList?.contains("btn-lent")) {
+    // Petite tortue juste apres une phrase assez longue : lecture lente
+    if (meriteTortue(el.textContent) && !el.nextElementSibling?.classList?.contains("btn-lent")) {
       const t = document.createElement("button");
       t.type = "button";
       t.className = "btn-lent ne-pas-imprimer";
