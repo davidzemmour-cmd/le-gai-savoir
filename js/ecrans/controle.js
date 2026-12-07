@@ -283,6 +283,9 @@ function brancherSuitesControle(c) {
       b.dataset.suite === "erreurs" ? "Contrôle sur vos erreurs" : "Nouveau contrôle sur « " + c.theme + " »")));
 }
 
+// Dictee : la remarque du serveur recopie tout le texte attendu, deja affiche phrase par phrase
+const sansReponseAttendue = (t) => String(t).replace(/\s*Réponse attendue :[\s\S]*$/, "");
+
 function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
   const corrections = Array.isArray(r.corrections) ? r.corrections : [];
   miseEnPage("apprendre",
@@ -302,8 +305,9 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
         '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +
         (estStructure(q) ? htmlReponseEleve(q)
           : String(q.reponse_donnee ?? "").trim() ? echapper(q.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
-        (q.justification ? '<div class="remarque-prof">' + echapper(q.justification) + "</div>" : "") +
-        (estStructure(q)
+        (q.justification ? '<div class="remarque-prof">' + echapper(q.type === "dictee" ? sansReponseAttendue(q.justification) : q.justification) + "</div>" : "") +
+        (q.type === "dictee" ? "" // le corrige est deja sous chaque phrase
+          : estStructure(q)
           ? '<div class="corrige">' + htmlCorrige(q) + "</div>"
           : '<div class="corrige"><div class="corrige-entete">' + (q.type === "qcm" ? "Bonne réponse" : "Corrigé") + "</div>" +
             (q.type === "qcm" ? '<div class="corrige-ligne">' + echapper(q.bonne_reponse) + "</div>" : corrigeHtml(q.bonne_reponse)) +
@@ -346,7 +350,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
         '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +
         (estStructure(q) ? htmlReponseEleve({ ...q, reponse_donnee: r.reponse_donnee })
           : String(r.reponse_donnee ?? "").trim() ? echapper(r.reponse_donnee) : "<i>pas de réponse</i>") + "</div>" +
-        (r.justification_correction ? '<div class="remarque-prof">' + echapper(r.justification_correction) + "</div>" : "") +
+        (r.justification_correction ? '<div class="remarque-prof">' + echapper(q.type === "dictee" ? sansReponseAttendue(r.justification_correction) : r.justification_correction) + "</div>" : "") +
         "</section>";
     }).join("") +
     "</article>" +

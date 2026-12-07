@@ -366,7 +366,48 @@ export function htmlPapier(q) {
 
 function pasDeReponse() { return "<i>pas de réponse</i>"; }
 
+// Colore chaque mot ecrit : juste, juste a l'accent pres, faux (meme alignement que la note)
+function motsColores(attendu, donne) {
+  const a = motsDictee(premier(attendu));
+  const ecrits = String(donne).trim().split(/\s+/).map((brut) => ({ brut, mot: motsDictee(brut).join(" ") }));
+  const utiles = ecrits.filter((x) => x.mot);
+  const vaut = (x, y) => x === y ? 1 : (!orthoStricte && sansAccents(x) === sansAccents(y) ? 0.5 : 0);
+  const t = Array.from({ length: a.length + 1 }, () => new Array(utiles.length + 1).fill(0));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= utiles.length; j++) {
+    t[i][j] = Math.max(t[i - 1][j], t[i][j - 1], t[i - 1][j - 1] + vaut(a[i - 1], utiles[j - 1].mot));
+  }
+  utiles.forEach((x) => { x.classe = "ko"; });
+  for (let i = a.length, j = utiles.length; i > 0 && j > 0;) {
+    const v = vaut(a[i - 1], utiles[j - 1].mot);
+    if (v > 0 && t[i][j] === t[i - 1][j - 1] + v) { utiles[j - 1].classe = v === 1 ? "ok" : "presque"; i--; j--; }
+    else if (t[i][j] === t[i - 1][j]) i--;
+    else j--;
+  }
+  return ecrits.map((x) => x.classe && x.classe !== "ok" ? '<span class="mot-rendu ' + x.classe + '">' + echapper(x.brut) + "</span>" : echapper(x.brut)).join(" ");
+}
+
+function boutonsPhrase(p) {
+  if (!oralDisponible() || !langueOrale) return "";
+  const commun = '<button type="button" class="btn-ecoute petit" data-audio="' + echapper(p.audio) + '" data-langue="' + echapper(langueOrale) + '"';
+  return ' <span class="ecoute-phrase">' + commun + ' aria-label="Écouter">🔊</button>' + commun + ' data-lent="1" aria-label="Écouter lentement">🐢</button></span>';
+}
+
+// Dictee corrigee : chaque phrase ecrite, suivie de la phrase juste
+function dicteeRendue(q) {
+  const d = lire(q.donnees) ?? {};
+  const sol = lire(q.bonne_reponse);
+  const rep = lire(q.reponse_donnee) ?? {};
+  return '<div class="exo-rendu copie-dictee"><ol class="parties">' + (d.phrases ?? []).map((p) => {
+    const donne = String(rep[p.id] ?? "").trim();
+    const attendu = sol?.phrases ? premier(sol.phrases[p.id]) || p.audio : "";
+    return '<li class="partie"><div class="phrase-ecrite">' +
+      (!donne ? "<i>pas de réponse</i>" : attendu ? motsColores(attendu, donne) : echapper(donne)) + "</div>" +
+      (attendu ? '<div class="phrase-juste"><b class="reponse-juste">' + echapper(attendu) + "</b>" + boutonsPhrase(p) + "</div>" : "") + "</li>";
+  }).join("") + "</ol></div>";
+}
+
 export function htmlReponseEleve(q) {
+  if (q.type === "dictee") return dicteeRendue(q);
   const brute = q.reponse_donnee;
   const rep = lire(brute);
   if (!rep || typeof rep !== "object") {
@@ -399,14 +440,6 @@ export function htmlReponseEleve(q) {
       return '<div class="ligne-rendu ' + classe + '"><b>' + (n + 1) + ".</b> " + echapper(g.texte) + " → " +
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "<i>pas de choix</i>") + "</div>";
     }).join("") + "</div>";
-  }
-  if (q.type === "dictee") {
-    return '<div class="exo-rendu"><ol class="parties">' + (d.phrases ?? []).map((p, n) => {
-      const donne = rep[p.id] ?? "";
-      const note = sol?.phrases ? noteDictee(sol.phrases[p.id] ?? p.audio, donne) : -1;
-      const classe = note < 0 ? "" : note >= 1 ? "ok" : note > 0 ? "presque" : "ko";
-      return '<li class="partie ligne-rendu ' + classe + '">' + (String(donne).trim() ? echapper(donne) : "<i>pas de réponse</i>") + "</li>";
-    }).join("") + "</ol></div>";
   }
   if (q.type === "probleme") {
     return '<div class="exo-rendu"><ol class="parties">' + (d.parties ?? []).map((p) => {
@@ -513,7 +546,7 @@ function tableauRendu(d, cellule) {
 // Reecoute dans la correction (boutons ajoutes apres coup dans les corriges)
 if (typeof document !== "undefined") {
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.(".corrige .btn-ecoute");
+    const b = e.target.closest?.(".corrige .btn-ecoute, .copie-dictee .btn-ecoute");
     if (b) lireTexte(b.dataset.audio, b.dataset.langue, { lent: b.dataset.lent === "1" });
   });
 }

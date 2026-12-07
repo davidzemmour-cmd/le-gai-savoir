@@ -1017,3 +1017,9 @@ select.part-saisie { width: 100%; max-width: 320px; }
 #bandeauVersion[hidden] { display: none; }
 .numero-version { text-align: center; font-size: 13px; opacity: .7; }
 @media print { #bandeauVersion { display: none; } }
+
+/* Dictee corrigee, phrase par phrase */
+.copie-dictee .partie { margin-bottom: 14px; }
+.copie-dictee .phrase-juste { margin-top: 4px; }
+.ecoute-phrase { display: inline-block; white-space: nowrap; }
+.ecoute-phrase .btn-ecoute.petit { height: 32px; padding: 0 8px; }
