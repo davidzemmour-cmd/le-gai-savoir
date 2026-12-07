@@ -3,7 +3,7 @@
 // A CHAQUE LIVRAISON : changer le numero ici, dans version.json et dans sw.js (CACHE).
 // =====================================================================
 
-export const VERSION = 66;
+export const VERSION = 67;
 
 async function versionEnLigne() {
   try {

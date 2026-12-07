@@ -201,8 +201,8 @@ const MOTS_PAR_TORTUE = 4; // la tortue n'apparait qu'a partir de ce nombre de m
 const ACCENTS_FR = { en: /[àâçéèêëîïôùûœ]/i, de: /[àâçéèêëîïôùûœ]/i, es: /[àâçèêëîïôùûœ]/i, it: /[âçêëîïôûœ]/i };
 const MOTS_FR = {
   commun: ["les", "des", "une", "aussi", "avec", "dans", "elle", "moins", "votre", "leur", "cette", "sont", "pas", "ou", "comparatif", "comparatifs", "superlatif", "superlatifs", "adjectif", "adjectifs", "adverbe", "adverbes", "verbe", "verbes"],
-  en: ["le", "la", "un", "est", "et", "du", "au", "il", "je", "nous", "vous", "que", "qui"],
-  de: ["le", "la", "un", "est", "et", "au", "il", "je", "nous", "vous", "que", "qui"],
+  en: ["plus", "le", "la", "un", "est", "et", "du", "au", "il", "je", "nous", "vous", "que", "qui"],
+  de: ["plus", "le", "la", "un", "est", "et", "au", "il", "je", "nous", "vous", "que", "qui"],
   es: ["est", "et", "du", "au", "il", "je", "nous", "vous", "qui"],
   it: ["du", "au", "je", "nous", "vous"],
 };
@@ -233,6 +233,7 @@ export function brancherEcoute(racine, libelle) {
 
   racine.querySelectorAll("em, .phrase-etrangere").forEach((el) => {
     if (!el.textContent.trim() || estFrancais(el.textContent, langue)) return;
+    if (el.parentElement?.closest(".ecoutable")) return; // italique dans un italique : une seule icone, pour la phrase entiere
     el.classList.add("ecoutable");
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
