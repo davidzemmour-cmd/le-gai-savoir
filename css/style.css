@@ -1012,3 +1012,10 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .choix-voix button.actif { background: var(--encre); color: #fff; }
 .choix-voix button:disabled { opacity: .4; }
 @media print { .choix-voix { display: none !important; } }
+
+/* Annonce d'une nouvelle version */
+#bandeauVersion { position: fixed; left: 0; right: 0; top: 0; z-index: 1000; border: 0; cursor: pointer;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: #1E3A8A; color: #fff; font: 700 15px Nunito, sans-serif; }
+#bandeauVersion[hidden] { display: none; }
+.numero-version { text-align: center; font-size: 13px; opacity: .7; }
+@media print { #bandeauVersion { display: none; } }

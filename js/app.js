@@ -2,6 +2,7 @@
 // Le Gai Savoir - application principale (demarrage, session, aiguillage)
 // =====================================================================
 
+import { VERSION, surveillerVersion } from "./version.js";
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
 import { echapper, icone, LOGO_LIVRE, messageErreur } from "./outils.js";
 import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie } from "./commun.js";
@@ -229,7 +230,8 @@ async function ecranAccueil() {
     '<a class="bouton" href="#/nouveau-mot-de-passe">Changer mon mot de passe</a>' +
     '<button class="bouton" id="btnRevisionsOnOff">' +
     (p.revisions_actives === false ? "Activer les révisions" : "Désactiver les révisions") + "</button>" +
-    '<button class="bouton rouge" data-action="deconnexion">' + icone("sortie", 20) + "Se déconnecter</button></div>");
+    '<button class="bouton rouge" data-action="deconnexion">' + icone("sortie", 20) + "Se déconnecter</button></div>" +
+    '<p class="numero-version ne-pas-imprimer">Version ' + VERSION + "</p>");
 
   document.getElementById("btnRevisionsOnOff").addEventListener("click", async () => {
     const activer = etat.profil.revisions_actives === false;
@@ -319,3 +321,4 @@ if ("serviceWorker" in navigator) {
 }
 
 demarrer();
+surveillerVersion();
