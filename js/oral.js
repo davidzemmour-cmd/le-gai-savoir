@@ -98,7 +98,7 @@ function trouverVoix(langue) {
   return (chercherVoix(langue, choix) ?? chercherVoix(langue, autre))?.voix ?? null;
 }
 
-const PAYS = { "en-gb": "Royaume-Uni", "en-us": "États-Unis", "en-ie": "Irlande", "en-au": "Australie", "en-za": "Afrique du Sud", "en-in": "Inde",
+const PAYS = { "en-gb": "Royaume-Uni", "en-us": "États-Unis", "en-ie": "Irlande", "en-au": "Australie", "en-za": "Afrique du Sud", "en-in": "Inde", "en-ng": "Nigeria",
   "fr-fr": "France", "fr-ca": "Canada", "fr-be": "Belgique", "fr-ch": "Suisse", "es-es": "Espagne", "es-mx": "Mexique", "es-us": "États-Unis",
   "de-de": "Allemagne", "de-at": "Autriche", "de-ch": "Suisse", "it-it": "Italie", "el-gr": "Grèce" };
 
@@ -116,7 +116,8 @@ export function creerChoixVoix(langue) {
     const actuelle = trouverVoix(langue)?.voiceURI;
     const vus = {};
     liste.replaceChildren(...voix.map((v) => {
-      let texte = v.name + " · " + (PAYS[normLang(v.lang)] ?? v.lang);
+      const pays = PAYS[normLang(v.lang)] ?? v.lang;
+      let texte = String(v.name).includes(pays) ? v.name : v.name + " · " + pays; // Android met deja le pays dans le nom
       vus[texte] = (vus[texte] ?? 0) + 1;
       if (vus[texte] > 1) texte += " (" + vus[texte] + ")";
       return new Option(texte, v.voiceURI, false, v.voiceURI === actuelle);
@@ -174,7 +175,7 @@ export function lire(texte, langue, options = {}) {
     const u = new SpeechSynthesisUtterance(m);
     u.lang = langue;
     const voix = trouverVoix(langue);
-    if (voix) { u.voice = voix; u.lang = voix.lang; }
+    if (voix) { u.voice = voix; u.lang = String(voix.lang).replace("_", "-"); }
     u.rate = options.lent ? 0.2 : 0.9;
     u.volume = 1;
     return u;
@@ -200,7 +201,7 @@ export function lire(texte, langue, options = {}) {
       const reveil = new SpeechSynthesisUtterance("hm");
       reveil.lang = langue;
       const vr = trouverVoix(langue);
-      if (vr) reveil.voice = vr;
+      if (vr) { reveil.voice = vr; reveil.lang = String(vr.lang).replace("_", "-"); }
       reveil.volume = 0.01;
       reveil.rate = 2;
       synth.speak(reveil);
