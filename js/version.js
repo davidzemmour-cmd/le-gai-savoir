@@ -1,9 +1,12 @@
 // =====================================================================
 // Le Gai Savoir - numero de version et annonce d'une nouvelle version
 // A CHAQUE LIVRAISON : changer le numero ici, dans version.json et dans sw.js (CACHE).
+// VERSION (nombre entier) sert seulement a reperer une nouvelle version.
+// VERSION_AFFICHEE suit le format majeur.mineur.correctif (regle du 13/12/2026).
 // =====================================================================
 
-export const VERSION = 71;
+export const VERSION = 72;
+export const VERSION_AFFICHEE = "1.0.0";
 
 async function versionEnLigne() {
   try {

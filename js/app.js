@@ -2,10 +2,11 @@
 // Le Gai Savoir - application principale (demarrage, session, aiguillage)
 // =====================================================================
 
-import { VERSION, surveillerVersion } from "./version.js";
+import { VERSION_AFFICHEE, surveillerVersion } from "./version.js";
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
 import { echapper, icone, LOGO_LIVRE, messageErreur } from "./outils.js";
 import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie } from "./commun.js";
+import { lireRetourRadioApps, partirVersRadioApps, terminerConnexionRadioApps } from "./radioapps.js";
 
 // ---------------------------------------------------------------------
 // Demarrage
@@ -26,9 +27,17 @@ async function demarrer() {
   const typeLien = new URLSearchParams(location.hash.replace(/^#/, "")).get("type");
   const erreurLien = new URLSearchParams(location.hash.replace(/^#/, "")).get("error_description");
 
+  // Retour de RadioApps (?code=...&etat=...) : retire de l'adresse tout de suite
+  const retourRadioApps = lireRetourRadioApps();
+
   const module = await import("./supabase.js");
   etat.supabase = module.supabase;
   await etat.supabase.auth.getSession();
+
+  if (retourRadioApps) {
+    const probleme = await terminerConnexionRadioApps(etat.supabase, retourRadioApps);
+    if (probleme) etat.messageConnexion = probleme;
+  }
 
   if (typeLien === "invite" || typeLien === "recovery") {
     etat.bienvenue = typeLien === "invite";
@@ -130,17 +139,21 @@ function ecranConnexion(info = "") {
     '<h1 class="titre-main grand">Le Gai Savoir</h1>' +
     '<p class="sous-titre">Leçons, fiches de révision et contrôles pour toute la famille.</p></div>' +
     (info ? '<div class="message info">' + echapper(info) + "</div>" : "") +
+    '<button class="bouton plein large" id="btnRadioApps" type="button">Se connecter avec RadioApps</button>' +
+    '<p class="separateur-connexion">ou avec votre ancien mot de passe</p>' +
     '<div class="message erreur" id="msgConnexion" hidden></div>' +
     '<div class="champ"><label for="txtEmail">Adresse email</label>' +
     '<input id="txtEmail" type="email" autocomplete="email" required></div>' +
     '<div class="champ"><label for="txtMotDePasse">Mot de passe</label>' +
     '<input id="txtMotDePasse" type="password" autocomplete="current-password" required></div>' +
-    '<button class="bouton plein large" id="btnConnexion" type="submit">Se connecter</button>' +
+    '<button class="bouton large" id="btnConnexion" type="submit">Se connecter</button>' +
     '<button class="lien-bouton" id="btnOubli" type="button">Mot de passe oublié ?</button>' +
     "</form></main>";
 
   const msg = document.getElementById("msgConnexion");
   const montrer = (texte) => { msg.textContent = texte; msg.hidden = !texte; };
+
+  document.getElementById("btnRadioApps").addEventListener("click", partirVersRadioApps);
 
   document.getElementById("formConnexion").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -231,7 +244,7 @@ async function ecranAccueil() {
     '<button class="bouton" id="btnRevisionsOnOff">' +
     (p.revisions_actives === false ? "Activer les révisions" : "Désactiver les révisions") + "</button>" +
     '<button class="bouton rouge" data-action="deconnexion">' + icone("sortie", 20) + "Se déconnecter</button></div>" +
-    '<p class="numero-version ne-pas-imprimer">Version ' + VERSION + "</p>");
+    '<p class="numero-version ne-pas-imprimer">Version ' + VERSION_AFFICHEE + "</p>");
 
   document.getElementById("btnRevisionsOnOff").addEventListener("click", async () => {
     const activer = etat.profil.revisions_actives === false;
