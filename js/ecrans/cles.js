@@ -5,7 +5,7 @@
 // =====================================================================
 
 import { echapper } from "../outils.js";
-import { appelerFonction, dateCourte } from "../commun.js";
+import { appelerFonction, dateCourte, etat } from "../commun.js";
 
 const SERVICES = [
   {
@@ -46,8 +46,36 @@ const SERVICES = [
 let cles = null;      // [{ fournisseur, date_maj }] ; null = liste indisponible
 let message = null;   // { texte, type } affiche apres un enregistrement ou un retrait
 
+// Date a partir de laquelle la famille n'a plus les cles communes (null = pas de coupure)
+let coupure = null;
+
+async function chargerCoupure() {
+  try {
+    const { data } = await etat.supabase.from("coupure_cles").select("date_coupure").maybeSingle();
+    coupure = data ? new Date(data.date_coupure) : null;
+  } catch (e) {
+    coupure = null;
+  }
+}
+
+const jourCoupure = () => coupure.toLocaleDateString("fr-FR",
+  { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+
+// Encart de l'accueil des parents : seulement si une coupure concerne la famille et qu'aucune cle n'est enregistree
+export async function annonceCoupure() {
+  await chargerCoupure();
+  if (!coupure) return "";
+  await chargerCles();
+  if (!cles || cles.length) return "";
+  const texte = Date.now() < coupure.getTime()
+    ? "À partir du " + jourCoupure() + ", votre famille devra utiliser ses propres clés d'IA."
+    : "Votre famille n'a pas de clé d'IA : les leçons, les contrôles et les corrections ne sont plus possibles.";
+  return '<div class="message info">' + texte + ' <a href="#/reglages">Ajoutez-les dans Réglages, « Mes clés IA »</a>.</div>';
+}
+
 export async function chargerCles() {
   message = null;
+  await chargerCoupure();
   try {
     cles = (await appelerFonction("cles-ia", { action: "etat" }, { reessayer: true })).cles;
   } catch (e) {
@@ -62,6 +90,12 @@ export function servicesAvecCle() {
 
 function situation(claudeActif) {
   const a = servicesAvecCle();
+  if (!a.length && coupure) {
+    return (Date.now() < coupure.getTime()
+      ? "Aucune clé enregistrée. À partir du " + jourCoupure() + ", votre famille devra utiliser les siennes."
+      : "Aucune clé enregistrée : les leçons, les contrôles et les corrections ne sont plus possibles.") +
+      " Ajoutez Groq et OpenRouter.";
+  }
   if (!a.length) {
     return "Aucune clé enregistrée : votre famille utilise pour le moment les clés communes de l'application. " +
       "Dès la première clé enregistrée, elle n'utilisera plus que les vôtres : ajoutez Groq et OpenRouter.";

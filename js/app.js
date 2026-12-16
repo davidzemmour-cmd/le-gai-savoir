@@ -275,6 +275,11 @@ async function ecranAccueil() {
     const enCours = d.elements.filter((e) => e.type === "controle" && e.statut !== "termine").slice(0, 2);
     const recents = d.elements.filter((e) => !enCours.includes(e)).slice(0, 4);
     let html = propositions;
+    if (etat.profil.est_parent) {
+      const cles = await import("./ecrans/cles.js");
+      html = (await cles.annonceCoupure().catch(() => "")) + html;
+      if (!document.body.contains(zone)) return;
+    }
     // Revisions du jour (programme de revision), sauf si le membre les a desactivees
     if (rev && etat.profil.revisions_actives !== false) {
       const aFaire = Math.min(rev.dues, Number(etat.profil.cartes_par_jour ?? 10));
