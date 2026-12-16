@@ -9,6 +9,10 @@ import { etat, miseEnPage, entete, ecranAttente, ecranErreur, inviterMembre } fr
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
 
+// Limites par famille, tenues aussi par la base (trigger limiter_membres_famille)
+const MAX_PARENTS = 2;
+const MAX_ENFANTS = 5;
+
 let donnees = null;
 let message = { texte: "", type: "info" };
 
@@ -160,12 +164,23 @@ async function supprimerMembre(id) {
 
 // Ajout d'un membre : l'autre parent ou un enfant, dans sa propre famille
 function formulaireMembre() {
-  return '<details class="ajout-membre"><summary class="bouton plein">Ajouter un membre</summary>' +
+  const parents = donnees.profils.filter((p) => p.est_parent).length;
+  const enfants = donnees.profils.length - parents;
+  const parentsComplet = parents >= MAX_PARENTS;
+  const enfantsComplet = enfants >= MAX_ENFANTS;
+  const limite = MAX_PARENTS + " parents et " + MAX_ENFANTS + " enfants au maximum";
+  if (parentsComplet && enfantsComplet) return '<p class="aide">Votre famille est complète : ' + limite + ".</p>";
+  const option = (valeur, libelle, complet) => '<option value="' + valeur + '"' + (complet ? " disabled" : "") + ">" +
+    libelle + (complet ? " (maximum atteint)" : "") + "</option>";
+
+  return '<p class="aide">' + limite + ".</p>" +
+    '<details class="ajout-membre"><summary class="bouton plein">Ajouter un membre</summary>' +
     '<form id="formMembre">' +
     '<div class="champ"><label for="mbrPrenom">Prénom</label>' +
     '<input class="saisie" id="mbrPrenom" name="prenom" maxlength="50" autocomplete="off" required></div>' +
     '<div class="champ"><label for="mbrRole">Rôle</label>' +
-    '<select class="saisie" id="mbrRole" name="role"><option value="enfant">Enfant</option><option value="parent">Parent</option></select></div>' +
+    '<select class="saisie" id="mbrRole" name="role">' +
+    option("enfant", "Enfant", enfantsComplet) + option("parent", "Parent", parentsComplet) + "</select></div>" +
     '<div class="champ" id="champClasse"><label for="mbrNiveau">Classe</label>' +
     '<select class="saisie" id="mbrNiveau" name="niveau" required><option value="">Choisir la classe</option>' +
     NIVEAUX.filter((n) => n !== "adulte").map((n) => '<option value="' + n + '">' + n + "</option>").join("") +
@@ -180,7 +195,7 @@ function formulaireMembre() {
 function brancherFormulaireMembre() {
   const f = document.getElementById("formMembre");
   if (!f) return;
-  f.role.addEventListener("change", () => {
+  const adapter = () => {
     const parent = f.role.value === "parent";
     document.getElementById("champClasse").hidden = parent;
     f.niveau.required = !parent;
@@ -188,7 +203,9 @@ function brancherFormulaireMembre() {
     document.getElementById("aideEmail").textContent = parent
       ? "Obligatoire pour un parent : elle servira à l'inviter."
       : "Facultative pour un enfant. Sans adresse, il n'a pas de connexion à lui.";
-  });
+  };
+  f.role.addEventListener("change", adapter);
+  adapter(); // le role propose d'office peut etre "Parent" si les enfants sont au complet
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const prenom = f.prenom.value.trim();
