@@ -1032,3 +1032,15 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .ajout-membre form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .ajout-membre .champ[hidden] { display: none; }
 .ajout-membre form .bouton { align-self: flex-start; }
+
+/* ---------- Mes cles IA ---------- */
+.service-cle { display: flex; flex-direction: column; gap: 6px; }
+.assistant-cle summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+.assistant-cle summary::-webkit-details-marker { display: none; }
+.assistant-cle[open] summary { margin-bottom: 8px; }
+.assistant-cle ol, .assistant-cle ul { margin: 6px 0; padding-left: 20px; }
+.assistant-cle li { margin-bottom: 4px; }
+.assistant-cle .message { margin-top: 8px; }
+.boutons-cle { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.boutons-cle a.bouton { display: inline-flex; align-items: center; text-decoration: none; }
+.avertissement-cle { background: var(--rouge-clair); border-radius: 10px; padding: 2px 12px; font-size: 14px; }
