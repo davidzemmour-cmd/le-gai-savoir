@@ -35,7 +35,7 @@ const SERVICES = [
       "<li>le service est réservé à un usage professionnel.</li></ul>" +
       "<p>Le Gai Savoir est utilisé par des enfants, en Europe : il n'entre pas dans ces conditions. " +
       'C\'est à vous de décider. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Lire les conditions de Google</a> (en anglais).</p>' +
-      "<p>À savoir : la lecture des cours joints (photos, PDF) passe aujourd'hui par Gemini.</p>",
+      "<p>À savoir : sans Gemini, vos photos de cours sont lues quand même, mais pas les PDF.</p>",
     etapes: [
       "Touchez <b>Ouvrir le site de Gemini</b> et connectez-vous avec un compte Google.",
       "Touchez <b>Create API key</b> et suivez les indications.",
@@ -69,7 +69,7 @@ function situation(claudeActif) {
   const manquants = SERVICES.filter((s) => s.code !== "gemini" && !a.includes(s.code)).map((s) => s.nom);
   return "Votre famille utilise uniquement ses propres clés." +
     (manquants.length ? " Ajoutez aussi " + manquants.join(" et ") + " : une IA prendra le relais quand l'autre est saturée." : "") +
-    (!a.includes("gemini") && !claudeActif ? " Sans Gemini, la lecture des cours joints (photos, PDF) n'est pas assurée." : "");
+    (!a.includes("gemini") && !claudeActif ? " Sans Gemini, les cours en PDF ne peuvent pas être lus : prenez les pages en photo." : "");
 }
 
 function bloc(s) {
