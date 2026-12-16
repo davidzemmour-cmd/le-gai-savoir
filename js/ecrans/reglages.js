@@ -1,11 +1,12 @@
 // =====================================================================
 // Le Gai Savoir - Espace parents : reglages
-// (famille et changement de classe, interrupteur Claude, auteurs,
-//  exclusions, sources). Rien n'est supprime : on active / desactive.
+// (famille et changement de classe, interrupteur Claude, cles d'IA,
+//  auteurs, exclusions, sources).
 // =====================================================================
 
 import { echapper } from "../outils.js";
 import { etat, miseEnPage, entete, ecranAttente, ecranErreur, inviterMembre } from "../commun.js";
+import { brancherCles, chargerCles, sectionCles, servicesAvecCle } from "./cles.js";
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
 
@@ -35,7 +36,7 @@ export async function ecranReglages() {
   if (!etat.profil.est_parent) return ecranErreur("accueil", "Accès réservé", "Les réglages sont réservés aux parents.");
   ecranAttente("parents");
   try {
-    await charger();
+    await Promise.all([charger(), chargerCles()]);
   } catch (e) {
     return ecranErreur("parents", "Réglages indisponibles", e.message);
   }
@@ -101,7 +102,8 @@ function dessiner(garderDefilement = false) {
         "avec une qualité moindre. Coût estimé : environ 3 $ par mois pour la famille.</span></div>" +
         '<div class="commandes">' + interrupteur('data-ia="' + claude.id + '"', claude.actif, claude.actif ? "Allumé" : "Éteint") + "</div></div>"
       : '<p class="aide">La ligne « claude » est absente des réglages.</p>') +
-    '<p class="aide">Rédaction (gratuite) : ' + d.ia.filter((x) => x.fournisseur !== "claude" && x.actif)
+    '<p class="aide">Rédaction (gratuite) : ' + d.ia.filter((x) => x.fournisseur !== "claude" && x.actif &&
+      (!servicesAvecCle().length || servicesAvecCle().includes(x.fournisseur)))
       .map((x) => echapper(x.fournisseur.charAt(0).toUpperCase() + x.fournisseur.slice(1))).join(", puis ") + ".</p>" +
     "</section>";
 
@@ -138,7 +140,7 @@ function dessiner(garderDefilement = false) {
   miseEnPage("parents",
     entete("Réglages", "#/parents") +
     (message.texte ? '<div class="message ' + message.type + '">' + echapper(message.texte) + "</div>" : "") +
-    famille + ia + auteurs + exclusions + sources,
+    famille + ia + sectionCles(!!claude?.actif) + auteurs + exclusions + sources,
     { garderDefilement });
   message = { texte: "", type: "info" };
   brancher();
@@ -249,6 +251,7 @@ function brancher() {
   const tous = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
 
   brancherFormulaireMembre();
+  brancherCles(() => dessiner(true));
   tous("[data-supprimer]", (b) => b.addEventListener("click", () => supprimerMembre(b.dataset.supprimer)));
   tous("[data-inviter]", (b) => b.addEventListener("click", () => inviterMembre(b.dataset.inviter)));
   tous("[data-niveau]", (s) => s.addEventListener("change", () => changerNiveau(s.dataset.niveau, s.value)));
