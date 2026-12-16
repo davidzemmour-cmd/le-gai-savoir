@@ -63,6 +63,9 @@ function dessiner(garderDefilement = false) {
       // pas forcement utilise ; le serveur refuse si le membre s'est deja connecte.
       (p.id === etat.profil.id || !p.email ? "" : '<button type="button" class="bouton petit ocre bouton-inviter" data-inviter="' + p.id + '">' +
         (p.user_id ? "Renvoyer une invitation à " : "Inviter ") + echapper(p.prenom) + "</button>") +
+      (p.id !== etat.profil.id && !p.user_id
+        ? '<button type="button" class="bouton petit rouge bouton-inviter" data-supprimer="' + p.id + '">Supprimer ' + echapper(p.prenom) + "</button>"
+        : "") +
       "</div>" +
       '<div class="commandes">' +
       '<select class="saisie petit" data-niveau="' + p.id + '" aria-label="Classe de ' + echapper(p.prenom) + '">' +
@@ -135,6 +138,24 @@ function dessiner(garderDefilement = false) {
     { garderDefilement });
   message = { texte: "", type: "info" };
   brancher();
+}
+
+// Suppression d'un membre sans compte ; la base refuse s'il a deja des travaux
+async function supprimerMembre(id) {
+  const p = donnees.profils.find((x) => x.id === id);
+  if (!confirm("Supprimer " + p.prenom + " de la famille ? Cette action est définitive.")) return;
+  const { data, error } = await etat.supabase.from("profils").delete().eq("id", id).select("id");
+  if (error) {
+    informer(error.code === "23503"
+      ? p.prenom + " a déjà des travaux ou des messages : suppression impossible."
+      : "Suppression impossible : " + error.message, "erreur");
+  } else if (!data.length) {
+    informer("Suppression refusée pour " + p.prenom + ".", "erreur");
+  } else {
+    informer(p.prenom + " a été supprimé.");
+  }
+  try { await charger(); } catch (e) { /* rien */ }
+  dessiner(true);
 }
 
 // Ajout d'un membre : l'autre parent ou un enfant, dans sa propre famille
@@ -211,6 +232,7 @@ function brancher() {
   const tous = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
 
   brancherFormulaireMembre();
+  tous("[data-supprimer]", (b) => b.addEventListener("click", () => supprimerMembre(b.dataset.supprimer)));
   tous("[data-inviter]", (b) => b.addEventListener("click", () => inviterMembre(b.dataset.inviter)));
   tous("[data-niveau]", (s) => s.addEventListener("change", () => changerNiveau(s.dataset.niveau, s.value)));
 
