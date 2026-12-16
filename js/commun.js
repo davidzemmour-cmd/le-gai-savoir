@@ -435,8 +435,8 @@ export function brancherBoutonMessage(lien, proprietaireId) {
 }
 
 // ---------------------------------------------------------------------
-// Invitation d'un membre sans compte : le serveur prepare un lien,
-// le parent l'envoie lui-meme (partage du telephone, SMS, email, copie).
+// Invitation d'un membre : le serveur prepare son acces et RadioApps lui
+// envoie un e-mail. Le parent ne voit jamais le lien.
 // ---------------------------------------------------------------------
 
 export async function inviterMembre(profilId) {
@@ -450,65 +450,26 @@ export async function inviterMembre(profilId) {
   dialogue.innerHTML = '<p class="attente">Préparation de l\'invitation…</p>';
   dialogue.showModal();
 
-  let r;
+  let titre, message;
   try {
-    r = await appelerFonction("inviter-membre", { profil_id: profilId });
-  } catch (e) {
-    const dejaConnecte = /deja connecte/i.test(e.message);
-    dialogue.innerHTML = '<h2 class="titre-main moyen' + (dejaConnecte ? "" : " rouge") + '">' +
-      (dejaConnecte ? "Pas besoin d'invitation" : "Invitation impossible") + "</h2>" +
-      "<p>" + echapper(dejaConnecte
-        ? e.message.replace(/ \[.*$/, "").replace("deja", "déjà").replace("s'est deja", "s'est déjà") +
-          ". S'il a oublié son mot de passe, utilisez le script 09 dans Supabase pour lui en donner un provisoire."
-        : e.message) + "</p>" +
-      '<div class="barre-actions"><button class="bouton" data-fermer>Fermer</button></div>';
-    dialogue.querySelector("[data-fermer]").addEventListener("click", () => dialogue.close());
-    return;
-  }
-
-  const sujet = "Invitation au Gai Savoir";
-  const texte = "Bonjour " + r.prenom + " !\n\n" +
-    etat.profil.prenom + " t'invite à rejoindre Le Gai Savoir, l'application d'apprentissage de la famille.\n\n" +
-    "1. Ouvre ce lien (valable " + r.valable_heures + " heures) et choisis ton mot de passe :\n" + r.lien + "\n\n" +
-    "2. Ensuite, connecte-toi avec ton adresse " + r.email + " sur :\n" + location.origin + location.pathname + "\n\n" +
-    "Sur téléphone, ajoute l'application à ton écran d'accueil depuis le menu du navigateur.";
-
-  // SMS : seulement sur telephone (un ordinateur n'a pas d'application SMS) ;
-  // l'iPhone et Android n'ecrivent pas le lien de la meme facon
-  const ua = navigator.userAgent;
-  const lienSms = /iPhone|iPad|iPod/i.test(ua) ? "sms:&body=" + encodeURIComponent(texte)
-    : /Android/i.test(ua) ? "sms:?body=" + encodeURIComponent(texte) : "";
-
-  dialogue.innerHTML =
-    '<h2 class="titre-main moyen">Invitation pour ' + echapper(r.prenom) + "</h2>" +
-    "<p>Le lien est prêt. Envoyez-le à " + echapper(r.prenom) + " par le moyen de votre choix. " +
-    "Il est valable " + r.valable_heures + " heures et ne sert qu'une fois.</p>" +
-    '<textarea class="texte-invitation" readonly rows="8">' + echapper(texte) + "</textarea>" +
-    '<div class="barre-actions">' +
-    (navigator.share ? '<button class="bouton plein" data-partager>Partager…</button>' : "") +
-    '<a class="bouton" href="mailto:' + encodeURIComponent(r.email) + "?subject=" + encodeURIComponent(sujet) +
-      "&body=" + encodeURIComponent(texte) + '">Email</a>' +
-    (lienSms ? '<a class="bouton" href="' + lienSms + '">SMS</a>' : "") +
-    '<button class="bouton" data-copier>Copier</button>' +
-    '<button class="bouton rouge" data-fermer>Fermer</button>' +
-    "</div>" +
-    '<p class="aide" id="infoInvitation"></p>';
-
-  const info = dialogue.querySelector("#infoInvitation");
-  dialogue.querySelector("[data-fermer]").addEventListener("click", () => dialogue.close());
-  dialogue.querySelector("[data-partager]")?.addEventListener("click", async () => {
-    try { await navigator.share({ title: sujet, text: texte }); info.textContent = "Invitation partagée."; } catch (e) { /* annule */ }
-  });
-  dialogue.querySelector("[data-copier]").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(texte);
-      info.textContent = "Texte copié : collez-le dans un message.";
-    } catch (e) {
-      const zone = dialogue.querySelector(".texte-invitation");
-      zone.select();
-      info.textContent = "Sélectionnez le texte puis copiez-le.";
+    const r = await appelerFonction("inviter-membre", { profil_id: profilId, mode: "radioapps" });
+    if (r.etat === "actif") {
+      titre = "Pas besoin d'invitation";
+      message = r.prenom + " a déjà un compte RadioApps (" + r.email + ") : il suffit d'ouvrir Le Gai Savoir et de " +
+        "toucher « Se connecter avec RadioApps ». En cas d'oubli du mot de passe : « Mot de passe oublié » sur la page de connexion RadioApps.";
+    } else {
+      titre = "Invitation envoyée";
+      message = "Un e-mail vient d'être envoyé à " + r.email + ". " + r.prenom + " y choisit son mot de passe " +
+        "(lien valable 7 jours), puis se connecte au Gai Savoir avec « Se connecter avec RadioApps ». " +
+        "Sans e-mail dans quelques minutes, regardez dans les courriers indésirables.";
     }
-  });
+  } catch (e) {
+    titre = "Invitation impossible";
+    message = e.message;
+  }
+  dialogue.innerHTML = '<h2 class="titre-main moyen">' + echapper(titre) + "</h2><p>" + echapper(message) + "</p>" +
+    '<div class="barre-actions"><button class="bouton" data-fermer>Fermer</button></div>';
+  dialogue.querySelector("[data-fermer]").addEventListener("click", () => dialogue.close());
 }
 
 // ---------------------------------------------------------------------
