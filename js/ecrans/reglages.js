@@ -58,10 +58,10 @@ function dessiner(garderDefilement = false) {
       '<div class="ligne-reglage membre">' +
       '<div class="texte"><b>' + echapper(p.prenom) + "</b>" +
       '<span class="details">' + (p.est_parent ? "Parent" : "Enfant") + (p.email ? " · " + echapper(p.email) : "") +
-      (p.user_id ? "" : ' · <span class="a-terminer">compte pas encore créé</span>') + "</span>" +
+      (p.user_id ? "" : p.email ? ' · <span class="a-terminer">compte pas encore créé</span>' : " · sans compte") + "</span>" +
       // Toujours proposee (sauf pour soi) : un compte cree par une invitation n'est
       // pas forcement utilise ; le serveur refuse si le membre s'est deja connecte.
-      (p.id === etat.profil.id ? "" : '<button type="button" class="bouton petit ocre bouton-inviter" data-inviter="' + p.id + '">' +
+      (p.id === etat.profil.id || !p.email ? "" : '<button type="button" class="bouton petit ocre bouton-inviter" data-inviter="' + p.id + '">' +
         (p.user_id ? "Renvoyer une invitation à " : "Inviter ") + echapper(p.prenom) + "</button>") +
       "</div>" +
       '<div class="commandes">' +
@@ -83,6 +83,7 @@ function dessiner(garderDefilement = false) {
           "</div>"
         : "") +
       "</div>").join("") +
+    formulaireMembre() +
     "</section>";
 
   const ia =
@@ -136,6 +137,62 @@ function dessiner(garderDefilement = false) {
   brancher();
 }
 
+// Ajout d'un membre : l'autre parent ou un enfant, dans sa propre famille
+function formulaireMembre() {
+  return '<details class="ajout-membre"><summary class="bouton plein">Ajouter un membre</summary>' +
+    '<form id="formMembre">' +
+    '<div class="champ"><label for="mbrPrenom">Prénom</label>' +
+    '<input class="saisie" id="mbrPrenom" name="prenom" maxlength="50" autocomplete="off" required></div>' +
+    '<div class="champ"><label for="mbrRole">Rôle</label>' +
+    '<select class="saisie" id="mbrRole" name="role"><option value="enfant">Enfant</option><option value="parent">Parent</option></select></div>' +
+    '<div class="champ" id="champClasse"><label for="mbrNiveau">Classe</label>' +
+    '<select class="saisie" id="mbrNiveau" name="niveau" required><option value="">Choisir la classe</option>' +
+    NIVEAUX.filter((n) => n !== "adulte").map((n) => '<option value="' + n + '">' + n + "</option>").join("") +
+    "</select></div>" +
+    '<div class="champ"><label for="mbrEmail">Adresse email</label>' +
+    '<input class="saisie" id="mbrEmail" name="email" type="email" maxlength="200" autocomplete="off">' +
+    '<p class="aide" id="aideEmail">Facultative pour un enfant. Sans adresse, il n\'a pas de connexion à lui.</p></div>' +
+    '<button class="bouton plein" type="submit">Enregistrer</button>' +
+    "</form></details>";
+}
+
+function brancherFormulaireMembre() {
+  const f = document.getElementById("formMembre");
+  if (!f) return;
+  f.role.addEventListener("change", () => {
+    const parent = f.role.value === "parent";
+    document.getElementById("champClasse").hidden = parent;
+    f.niveau.required = !parent;
+    f.email.required = parent;
+    document.getElementById("aideEmail").textContent = parent
+      ? "Obligatoire pour un parent : elle servira à l'inviter."
+      : "Facultative pour un enfant. Sans adresse, il n'a pas de connexion à lui.";
+  });
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const prenom = f.prenom.value.trim();
+    const email = f.email.value.trim().toLowerCase() || null;
+    const parent = f.role.value === "parent";
+    if (!prenom) return;
+    if (email && donnees.profils.some((p) => (p.email ?? "").toLowerCase() === email)) {
+      return alert("Cette adresse est déjà utilisée par un membre de la famille.");
+    }
+    const bouton = f.querySelector('[type="submit"]');
+    bouton.disabled = true;
+    const { error } = await etat.supabase.from("profils").insert({
+      famille_id: etat.profil.famille_id, prenom, email,
+      est_parent: parent, niveau: parent ? "adulte" : f.niveau.value,
+    });
+    if (error) {
+      bouton.disabled = false;
+      return alert(error.code === "23505" ? "Cette adresse est déjà utilisée." : "Ajout impossible : " + error.message);
+    }
+    informer(prenom + " a été ajouté à la famille." + (email ? " Vous pouvez maintenant envoyer l'invitation." : ""));
+    try { await charger(); } catch (e) { /* rien */ }
+    dessiner(true);
+  });
+}
+
 // ---------------------------------------------------------------------
 // Interactions
 // ---------------------------------------------------------------------
@@ -153,6 +210,7 @@ async function maj(table, id, valeurs) {
 function brancher() {
   const tous = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
 
+  brancherFormulaireMembre();
   tous("[data-inviter]", (b) => b.addEventListener("click", () => inviterMembre(b.dataset.inviter)));
   tous("[data-niveau]", (s) => s.addEventListener("change", () => changerNiveau(s.dataset.niveau, s.value)));
 

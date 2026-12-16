@@ -1024,3 +1024,11 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .copie-dictee .phrase-juste { margin-top: 4px; }
 .ecoute-phrase { display: inline-block; white-space: nowrap; }
 .ecoute-phrase .btn-ecoute.petit { height: 32px; padding: 0 8px; }
+
+/* ---------- Ajouter un membre ---------- */
+.ajout-membre summary { display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+.ajout-membre summary::-webkit-details-marker { display: none; }
+.ajout-membre summary:hover { background: var(--encre-foncee); }
+.ajout-membre form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.ajout-membre .champ[hidden] { display: none; }
+.ajout-membre form .bouton { align-self: flex-start; }
