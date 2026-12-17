@@ -34,13 +34,18 @@ export async function etatRevisions(profilId = etat.profil.id) {
 }
 
 // Cartes d'une lecon ou d'une fiche, creees une seule fois, en arriere-plan
+const enCreation = new Set(); // demandes parties et pas encore revenues
+
 export function creerCartesEnFond(type, id) {
   if (etat.profil.revisions_actives === false) return;
   const cle = "gai-savoir-cartes-" + id;
   try { if (localStorage.getItem(cle)) return; } catch (e) { /* rien */ }
+  if (enCreation.has(id)) return;
+  enCreation.add(id);
   appelerFonction("creer-cartes", { source_type: type, source_id: id })
-    .then(() => { try { localStorage.setItem(cle, "1"); } catch (e) { /* rien */ } })
-    .catch(() => { /* on reessaiera a la prochaine ouverture */ });
+    .then((r) => { if (!r?.en_cours) try { localStorage.setItem(cle, "1"); } catch (e) { /* rien */ } })
+    .catch(() => { /* on reessaiera a la prochaine ouverture */ })
+    .finally(() => enCreation.delete(id));
 }
 
 // ---------------------------------------------------------------------
@@ -69,8 +74,8 @@ export async function ecranReviser() {
     try { dejaFait = !!localStorage.getItem(cle); } catch (e) { /* rien */ }
     if (!dejaFait) {
       try {
-        await appelerFonction("creer-cartes", { culture: true });
-        try { localStorage.setItem(cle, "1"); } catch (e) { /* rien */ }
+        const r = await appelerFonction("creer-cartes", { culture: true });
+        if (!r?.en_cours) try { localStorage.setItem(cle, "1"); } catch (e) { /* rien */ }
       } catch (e) { /* pas bloquant */ }
     }
   }
