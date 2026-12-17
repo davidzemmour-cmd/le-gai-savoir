@@ -1,21 +1,22 @@
 // =====================================================================
 // Le Gai Savoir - numero de version et annonce d'une nouvelle version
-// A CHAQUE LIVRAISON : changer le numero ici, dans version.json et dans sw.js (CACHE).
+// A CHAQUE LIVRAISON : changer les deux numeros ici et dans version.json, puis sw.js (CACHE).
 // VERSION (nombre entier) sert seulement a reperer une nouvelle version.
 // VERSION_AFFICHEE suit le format majeur.mineur.correctif (regle du 13/12/2026).
 // =====================================================================
 
-export const VERSION = 80;
-export const VERSION_AFFICHEE = "1.6.1";
+export const VERSION = 81;
+export const VERSION_AFFICHEE = "1.6.2";
 
 async function versionEnLigne() {
   try {
     const r = await fetch("version.json", { cache: "no-store" });
-    return r.ok ? Number((await r.json()).version) : null;
+    return r.ok ? await r.json() : null;
   } catch { return null; } // hors connexion : on ne dit rien
 }
 
 let derniere = null;
+let derniereAffichee = "";
 
 // Pas de bandeau pendant un controle : recharger ferait perdre la saisie en cours
 function afficherBandeau() {
@@ -31,12 +32,15 @@ function afficherBandeau() {
   }
   if (!b) return;
   b.hidden = !montrer;
-  b.textContent = "Nouvelle version disponible (v" + derniere + ") : touchez pour mettre à jour";
+  b.textContent = "Nouvelle version disponible" + (derniereAffichee ? " (" + derniereAffichee + ")" : "") + " : touchez pour mettre à jour";
 }
 
 async function verifier() {
   const v = await versionEnLigne();
-  if (v) derniere = v;
+  if (v) {
+    derniere = Number(v.version);
+    derniereAffichee = String(v.affichee ?? "");
+  }
   afficherBandeau();
 }
 
