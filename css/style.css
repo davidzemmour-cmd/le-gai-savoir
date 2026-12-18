@@ -1016,6 +1016,8 @@ select.part-saisie { width: 100%; max-width: 320px; }
 #bandeauVersion { position: fixed; left: 0; right: 0; top: 0; z-index: 1000; border: 0; cursor: pointer;
   padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: #1E3A8A; color: #fff; font: 700 15px Nunito, sans-serif; }
 #bandeauVersion[hidden] { display: none; }
+.pied-radioapps { text-align: center; font-size: 13px; line-height: 1.5; margin: 24px 0 8px; opacity: .85; }
+.pied-radioapps a { overflow-wrap: anywhere; }
 .numero-version { text-align: center; font-size: 13px; opacity: .7; }
 @media print { #bandeauVersion { display: none; } }
 
