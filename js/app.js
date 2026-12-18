@@ -12,6 +12,9 @@ import { lireRetourRadioApps, partirVersRadioApps, terminerConnexionRadioApps } 
 // Demarrage
 // ---------------------------------------------------------------------
 
+// Pied de page RadioApps (valide le 18/12/2026).
+const PIED_RADIOAPPS = '<p class="pied-radioapps ne-pas-imprimer"><strong>RadioApps</strong> — Des applications simples, pour la famille, les amis et les entreprises.<br>Une question ? Écrivez-nous : <a href="mailto:radioapps.contact@gmail.com">radioapps.contact@gmail.com</a></p>';
+
 async function demarrer() {
   if (SUPABASE_URL.startsWith("A_REMPLACER") || SUPABASE_CLE_PUBLIQUE.startsWith("A_REMPLACER")) {
     racine().innerHTML =
@@ -148,7 +151,7 @@ function ecranConnexion(info = "") {
     '<input id="txtMotDePasse" type="password" autocomplete="current-password" required></div>' +
     '<button class="bouton large" id="btnConnexion" type="submit">Se connecter</button>' +
     '<button class="lien-bouton" id="btnOubli" type="button">Mot de passe oublié ?</button>' +
-    "</form></main>";
+    "</form>" + PIED_RADIOAPPS + "</main>";
 
   const msg = document.getElementById("msgConnexion");
   const montrer = (texte) => { msg.textContent = texte; msg.hidden = !texte; };
@@ -244,6 +247,7 @@ async function ecranAccueil() {
     '<button class="bouton" id="btnRevisionsOnOff">' +
     (p.revisions_actives === false ? "Activer les révisions" : "Désactiver les révisions") + "</button>" +
     '<button class="bouton rouge" data-action="deconnexion">' + icone("sortie", 20) + "Se déconnecter</button></div>" +
+    PIED_RADIOAPPS +
     '<p class="numero-version ne-pas-imprimer">Version ' + VERSION_AFFICHEE + "</p>");
 
   document.getElementById("btnRevisionsOnOff").addEventListener("click", async () => {

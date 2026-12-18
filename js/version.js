@@ -6,7 +6,7 @@
 // =====================================================================
 
 export const VERSION = 81;
-export const VERSION_AFFICHEE = "1.6.2";
+export const VERSION_AFFICHEE = "1.7.0";
 
 async function versionEnLigne() {
   try {
