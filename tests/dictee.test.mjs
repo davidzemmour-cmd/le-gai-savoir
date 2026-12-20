@@ -107,3 +107,35 @@ console.log("Tous les tests de la dictée passent.");
   assert.ok(!/^1[.,]/.test(nombre(16)));
   console.log("nombres : ok");
 }
+
+// ---- Cartes « Dictée » : creation, pas de doublon, ordre dans Réviser (1.10.1) ----
+{
+  const { cartesDeDictee } = await import("../js/exercices.js");
+  const { cartesDuJour, nombreDuJour } = await import("../js/outils.js");
+  const phrases = ["La vieille horloge du salon a cessé de sonner.", "Le vent souffle sur le massif."];
+  const q = {
+    donnees: { phrases: phrases.map((t, i) => ({ id: "p" + i, audio: t })) },
+    bonne_reponse: { phrases: { p0: phrases[0], p1: phrases[1] } },
+    reponse_donnee: { texte: "La vieille horloge du salon a cesse de sonner. Le vent souffle sur le macif." },
+  };
+  // Une dictée avec des mots ratés crée bien ses cartes (🔊 = audio, trou, verso)
+  const a = cartesDeDictee(q, "Français");
+  assert.ok(a.length >= 2 && a.length <= 10);
+  assert.ok(a.every((c) => c.audio && c.recto.includes("_____") && c.verso));
+  // Rouvrir la même dictée renvoie exactement les mêmes cartes (le serveur n'en crée qu'une fois :
+  // « cartes_depuis_dictee » s'arrête si la dictée a déjà des cartes)
+  assert.deepEqual(cartesDeDictee(q, "Français"), a);
+  // Ordre dans Réviser : cartes « Dictée » d'abord, hors limite ; les autres s'arrêtent à la limite
+  const dictee = a.map((c, i) => ({ id: "d" + i, notion: "Dictée" }));
+  const autres = Array.from({ length: 15 }, (_, i) => ({ id: "a" + i }));
+  const jour = cartesDuJour(dictee, autres, 5);
+  assert.equal(jour.length, dictee.length + 5);
+  assert.ok(jour.slice(0, dictee.length).every((c) => c.notion === "Dictée"));
+  assert.equal(jour[dictee.length].id, "a0");
+  // Compteur de l'accueil : même nombre que la séance (28 dues dont 5 dictée, limite 5 → 10)
+  assert.equal(nombreDuJour(28, 5, 5), 10);
+  assert.equal(nombreDuJour(28, 0, 5), 5);
+  assert.equal(nombreDuJour(3, 3, 5), 3);
+  assert.equal(nombreDuJour(0, 0, 5), 0);
+  console.log("cartes dictée dans Réviser : ok");
+}
