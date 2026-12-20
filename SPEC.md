@@ -8,10 +8,14 @@
 - Deux appels d'IA : rédaction (Gemini, puis Groq, puis OpenRouter ; jamais Claude), puis relecture par une seconde IA (Claude s'il est allumé, sinon une IA gratuite différente du rédacteur).
 - La dictée est enregistrée comme un contrôle (`controles.nature = 'dictee'`) avec une seule question de type `dictee` : historique, notes, tableau de bord des parents, alerte e-mail.
 - Latin et grec restent seulement dans les dictées des contrôles. L'ancien choix « Dictée » de « Nouvelle demande » est retiré (1.8.0).
-- À venir : lecteur phrase par phrase et champ unique, barème sévère (1.9.0) ; étiquette « Dictée » dans l'historique et cartes des mots ratés (1.10.0).
+- Lecteur (1.9.0) : un seul champ de saisie pour toute la dictée, un seul jeu de boutons (phrase suivante normale ou lente, relire la phrase courante normale ou lente, « Tout réécouter » une fois la dictée terminée). Lecture toujours phrase par phrase ; la ponctuation est dite à voix haute dans la langue de la dictée (`js/oral.js`) ; lecture lente (0,2) découpée en petits groupes de mots. Clavier : correcteur, majuscule automatique et suggestions coupés.
+- Correction sans IA, mot à mot (`js/dictee.js`, recopiée dans `corriger-controle`, qui fait foi) : alignement des mots (un oubli ne décale rien) ; mot oublié, en trop, faux (grammaire, accord, conjugaison, homophone) = 1 faute ; majuscule ou ponctuation oubliée ou fausse = ½ faute ; accent seul oublié = faute en français, ½ faute en langue étrangère ; ü ö ä ñ ß oubliés ou remplacés = mot faux ; retours à la ligne ignorés.
+- Barème : 20 moins 1 point par faute (dictée complète, plus de 4 phrases) ou 2 points par faute (courte, 4 phrases ou moins) ; plancher 0. Réponse enregistrée : `{ "texte": "..." }` ; les anciennes copies (une réponse par phrase) restent lisibles. Copie papier A4 (lignes selon la longueur) et corrigé parents (texte à phrases numérotées).
+- À venir : étiquette « Dictée » dans l'historique et cartes des mots ratés (1.10.0).
 
 ## Historique
 
+- 2026-12-20 - 1.9.0 : nouveau lecteur de la dictée, champ unique, correction mot à mot sans IA et nouveau barème (nécessite la nouvelle version de `corriger-controle` dans Supabase).
 - 2026-12-20 - 1.8.0 : bouton « Une dictée » sur l'accueil (langue et format seulement), langues de la dictée dans les Réglages des parents, retrait de « Dictée » dans « Nouvelle demande ».
 - 2026-12-19 - 1.7.1 : le bandeau « Nouvelle version disponible » ne reste plus affiche en permanence (le numero interne de l'application n'avait pas ete mis a jour en 1.7.0).
 - 2026-12-20 - Base de donnees : creation de deux familles (1 parent titulaire chacune), chacune avec 12 sources et les IA gratuites gemini, groq et openrouter, sans cle. Aucune invitation envoyee.

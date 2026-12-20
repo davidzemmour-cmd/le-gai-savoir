@@ -1005,6 +1005,13 @@ select.part-saisie { width: 100%; max-width: 320px; }
 .dictee-saisie { width: 100%; box-sizing: border-box; border: 1.5px solid var(--encre); background: #FFFEF5; padding: 8px 10px; font: 700 17px var(--corps); color: var(--encre); resize: vertical; border-radius: 0; }
 .dictee-saisie:focus { outline: 3px solid var(--encre); outline-offset: -3px; background: var(--encre-claire); }
 .ligne-dictee { height: 34px; border-bottom: 1.5px solid #111827; }
+.lecteur-dictee { margin: 6px 0 12px; }
+.etat-lecteur { font: 800 16px var(--corps); margin-bottom: 8px; }
+.lecteur-dictee .btn-ecoute { height: 52px; flex: 1 1 200px; }
+.lecteur-dictee .btn-ecoute.suivante { background: var(--encre); color: #fff; }
+.lecteur-dictee .btn-ecoute:disabled { opacity: .45; cursor: not-allowed; }
+.texte-dictee-parents p { margin: 0 0 12px; line-height: 1.9; font-size: 16px; }
+.num-phrase { font-weight: 800; color: var(--rouge-fonce); margin-right: 2px; }
 .btn-ecoute.petit { height: 36px; padding: 0 10px; font-size: 15px; margin-left: 4px; }
 @media print { .btn-ecoute { display: none; } }
 #msgSilence { position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 60; padding: 12px 14px; background: #FFF7D6; color: #7C2D12; border: 2px solid #B45309; font: 700 15px var(--corps); }
@@ -1031,6 +1038,14 @@ select.part-saisie { width: 100%; max-width: 320px; }
 
 /* Dictee corrigee, phrase par phrase */
 .copie-dictee .partie { margin-bottom: 14px; }
+.legende-dictee { font-size: 14px; margin: 0 0 10px; }
+.legende-dictee .mot-rendu { margin-right: 4px; }
+.phrase-ecrite { line-height: 2; }
+.mot-rendu.oublie { border: 1.5px dashed var(--rouge-fonce); }
+.mot-rendu.trop { text-decoration: line-through; }
+.mot-rendu.ponct { padding: 0 4px; }
+.mot-rendu.ok, .mot-rendu.presque, .mot-rendu.ko { margin: 0 1px; }
+.bilan-dictee { font-weight: 800; }
 .copie-dictee .phrase-juste { margin-top: 4px; }
 .ecoute-phrase { display: inline-block; white-space: nowrap; }
 .ecoute-phrase .btn-ecoute.petit { height: 32px; padding: 0 8px; }

@@ -134,6 +134,63 @@ export function creerChoixVoix(langue) {
   return boite;
 }
 
+// ---- Ponctuation annoncee a voix haute (dictees) ---------------------------------------------
+// Pour chaque langue : le mot dit pour chaque signe. Le signe d'ouverture et de fermeture
+// (guillemets, parentheses) ont chacun leur mot. Une langue absente de la liste n'est pas annoncee.
+const PONCTUATION_DITE = {
+  fr: { ",": "virgule", ".": "point", ";": "point-virgule", ":": "deux-points", "!": "point d'exclamation", "?": "point d'interrogation", "…": "points de suspension",
+    ouvrir: "ouvrez les guillemets", fermer: "fermez les guillemets", "(": "ouvrez la parenthèse", ")": "fermez la parenthèse", "-": "tiret", alinea: "à la ligne" },
+  en: { ",": "comma", ".": "full stop", ";": "semicolon", ":": "colon", "!": "exclamation mark", "?": "question mark", "…": "ellipsis",
+    ouvrir: "open quotes", fermer: "close quotes", "(": "open bracket", ")": "close bracket", "-": "dash", alinea: "new line" },
+  es: { ",": "coma", ".": "punto", ";": "punto y coma", ":": "dos puntos", "!": "cierra exclamación", "?": "cierra interrogación", "¡": "abre exclamación", "¿": "abre interrogación", "…": "puntos suspensivos",
+    ouvrir: "abre comillas", fermer: "cierra comillas", "(": "abre paréntesis", ")": "cierra paréntesis", "-": "guion", alinea: "punto y aparte" },
+  de: { ",": "Komma", ".": "Punkt", ";": "Semikolon", ":": "Doppelpunkt", "!": "Ausrufezeichen", "?": "Fragezeichen", "…": "drei Punkte",
+    ouvrir: "Anführungszeichen auf", fermer: "Anführungszeichen zu", "(": "Klammer auf", ")": "Klammer zu", "-": "Gedankenstrich", alinea: "neue Zeile" },
+  it: { ",": "virgola", ".": "punto", ";": "punto e virgola", ":": "due punti", "!": "punto esclamativo", "?": "punto interrogativo", "…": "puntini di sospensione",
+    ouvrir: "apri le virgolette", fermer: "chiudi le virgolette", "(": "apri parentesi", ")": "chiudi parentesi", "-": "trattino", alinea: "a capo" },
+};
+
+export const ponctuationAnnoncee = (langue) => !!PONCTUATION_DITE[String(langue ?? "").slice(0, 2).toLowerCase()];
+
+// Texte d'une phrase de dictee tel qu'il doit etre lu : la ponctuation est dite a voix haute
+// ("Bonjour, le monde." devient "Bonjour, virgule, le monde, point."). options.alinea : "à la ligne" en tete.
+export function textePourLecture(texte, langue, options = {}) {
+  const base = String(langue ?? "").slice(0, 2).toLowerCase();
+  const dit = PONCTUATION_DITE[base];
+  const propre = String(texte ?? "").replace(/\s+/g, " ").trim();
+  if (!dit) return propre;
+  const morceaux = options.alinea ? [dit.alinea[0].toUpperCase() + dit.alinea.slice(1)] : [];
+  let mots = "";
+  let guillemetOuvert = false;
+  const vider = () => { if (mots.trim()) morceaux.push(mots.trim()); mots = ""; };
+  const jetons = propre.replace(/\.{3}/g, "…").matchAll(/([\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*)|([^\s\p{L}\p{M}\p{N}])/gu);
+  for (const j of jetons) {
+    if (j[1] !== undefined) { mots += (mots ? " " : "") + j[1]; continue; }
+    const c = j[2];
+    let mot;
+    if (c === "«" || c === "“" && base !== "de" || c === "„") mot = dit.ouvrir;
+    else if (c === "»" || c === "”" || c === "“") mot = dit.fermer;
+    else if (c === '"') { mot = guillemetOuvert ? dit.fermer : dit.ouvrir; guillemetOuvert = !guillemetOuvert; }
+    else if (/[–—―]/.test(c)) mot = dit["-"];
+    else mot = dit[c];
+    if (!mot) continue; // apostrophe isolee et autres signes : on ne dit rien
+    vider();
+    morceaux.push(mot);
+  }
+  vider();
+  return morceaux.length ? morceaux.join(", ") + "." : "";
+}
+
+// Lecture lente : groupes d'au plus 6 mots, coupes de preference aux virgules
+function decouperLecture(texte) {
+  const groupes = [];
+  for (const partie of texte.split(/(?<=,)\s+/)) {
+    const mots = partie.split(" ");
+    for (let i = 0; i < mots.length; i += 6) groupes.push(mots.slice(i, i + 6).join(" "));
+  }
+  return groupes.filter((g) => g.trim());
+}
+
 let enCours = null;
 let derniereFin = 0; // heure de la fin de la derniere lecture (pour reveiller le son si besoin)
 
@@ -169,8 +226,10 @@ export function lire(texte, langue, options = {}) {
   if (occupe) synth.cancel();
   if (synth.paused) synth.resume();
   const propre = String(texte).replace(/\s+/g, " ").trim();
-  // Une seule lecture, d'un seul tenant (un decoupage en mots hachait la phrase)
-  const morceaux = [propre];
+  // Lecture normale : d'un seul tenant (un decoupage en mots hachait la phrase).
+  // Lecture lente : par groupes de quelques mots, car certains navigateurs coupent net une phrase
+  // lue tres lentement apres une quinzaine de secondes.
+  const morceaux = options.lent ? decouperLecture(propre) : [propre];
   const enonces = morceaux.map((m, k) => {
     const u = new SpeechSynthesisUtterance(m);
     u.lang = langue;
