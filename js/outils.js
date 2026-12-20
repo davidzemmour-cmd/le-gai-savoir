@@ -64,3 +64,10 @@ export function messageErreur(erreur) {
   if (/Failed to fetch|NetworkError/i.test(m)) return "Impossible de joindre le serveur. Vérifiez votre connexion Internet.";
   return "Une erreur est survenue : " + m;
 }
+
+// Revisions du jour (1.10.1) : les cartes « Dictée » dues passent en premier et ne comptent pas
+// dans la limite de cartes par jour ; les autres cartes s'arretent a cette limite.
+export const NOTION_DICTEE = "Dictée";
+export const cartesDuJour = (dictee, autres, quota) => [...(dictee ?? []), ...(autres ?? []).slice(0, Math.max(1, Number(quota) || 1))];
+export const nombreDuJour = (dues, dictee, quota) =>
+  Math.min(dictee, dues) + Math.min(Math.max(0, dues - dictee), Math.max(1, Number(quota) || 1));

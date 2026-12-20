@@ -13,11 +13,13 @@
 - Barème : 20 moins 1 point par faute (dictée complète, plus de 4 phrases) ou 2 points par faute (courte, 4 phrases ou moins) ; plancher 0. Réponse enregistrée : `{ "texte": "..." }` ; les anciennes copies (une réponse par phrase) restent lisibles. Copie papier A4 (lignes selon la longueur) et corrigé parents (texte à phrases numérotées).
 - Historique (1.10.0) : une dictée porte l'étiquette « Dictée » (historique, notes, tableau de bord parent) et l'historique a un filtre « Dictées ».
 - Cartes (1.10.0) : les mots ratés d'une dictée deviennent des cartes de révision (10 au maximum, les plus fautifs d'abord), créées une seule fois par `cartes_depuis_dictee` (script SQL « dictée 3 », colonne `cartes_revision.audio`), avec boutons 🔊 et 🐢. La dictée ne passe plus par `cartes_depuis_controle`.
+- Réviser (1.10.1) : les cartes « Dictée » dues passent en premier et ne comptent pas dans la limite de cartes par jour (les autres cartes s'arrêtent à la limite) ; l'encart « Révisions du jour » de l'accueil compte de la même façon (`cartesDuJour`, `nombreDuJour` dans `js/outils.js`).
 - Affichage des nombres (1.10.0) : une seule fonction `nombre` (`js/outils.js`), virgule, 2 décimales au plus, utilisée partout (copie, bilans, historique, parents). Dans une dictée, le numéro de question « 1. » n'est plus affiché : il collait visuellement à la note (« 1. » + « 16 / 20 » se lisait « 1.16 / 20 »).
 - Alerte e-mail (1.10.0, `corriger-controle`) : texte « dictée », note sur 20 et mots ratés ; réglage « Alertes email » respecté ; jamais bloquante ; pas d'alerte pour un adulte dont les contrôles sont désactivés.
 
 ## Historique
 
+- 2026-12-20 - 1.10.1 : les cartes « Dictée » passent en premier dans Réviser, hors limite de cartes par jour, et sont comptées dans « Révisions du jour » (aucun changement dans Supabase).
 - 2026-12-20 - 1.10.0 : étiquette et filtre « Dictée », cartes de révision des mots ratés, e-mail d'alerte « dictée » (nécessite le script SQL dictée 3 et la nouvelle `corriger-controle` dans Supabase).
 - 2026-12-20 - 1.9.0 : nouveau lecteur de la dictée, champ unique, correction mot à mot sans IA et nouveau barème (nécessite la nouvelle version de `corriger-controle` dans Supabase).
 - 2026-12-20 - 1.8.0 : bouton « Une dictée » sur l'accueil (langue et format seulement), langues de la dictée dans les Réglages des parents, retrait de « Dictée » dans « Nouvelle demande ».

@@ -4,7 +4,7 @@
 
 import { VERSION_AFFICHEE, surveillerVersion } from "./version.js";
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
-import { echapper, icone, LOGO_LIVRE, messageErreur } from "./outils.js";
+import { echapper, icone, LOGO_LIVRE, messageErreur, nombreDuJour } from "./outils.js";
 import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie } from "./commun.js";
 import { lireRetourRadioApps, partirVersRadioApps, terminerConnexionRadioApps } from "./radioapps.js";
 
@@ -289,7 +289,7 @@ async function ecranAccueil() {
     }
     // Revisions du jour (programme de revision), sauf si le membre les a desactivees
     if (rev && etat.profil.revisions_actives !== false) {
-      const aFaire = Math.min(rev.dues, Number(etat.profil.cartes_par_jour ?? 10));
+      const aFaire = nombreDuJour(rev.dues, rev.dictee ?? 0, etat.profil.cartes_par_jour ?? 10);
       html += '<section class="encart-revision' + (aFaire ? "" : " calme") + '">' +
         '<div class="texte"><span class="titre">' +
         (aFaire ? "Révisions du jour : " + aFaire + " carte" + (aFaire > 1 ? "s" : "")

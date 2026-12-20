@@ -3,7 +3,7 @@
 // Boite 1 = demain, 2 = 3 jours, 3 = 1 semaine, 4 = 16 jours, 5 = 35 jours
 // =====================================================================
 
-import { echapper } from "../outils.js";
+import { echapper, NOTION_DICTEE, cartesDuJour } from "../outils.js";
 import { lire, textePourLecture, oralDisponible, langueDictee } from "../oral.js";
 import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur } from "../commun.js";
 
@@ -19,9 +19,11 @@ export function jourLocal(decalageJours = 0) {
 // Nombre de cartes a reviser aujourd'hui et serie de jours consecutifs
 export async function etatRevisions(profilId = etat.profil.id) {
   const sb = etat.supabase;
-  const [rDues, rSeances] = await Promise.all([
+  const [rDues, rDictee, rSeances] = await Promise.all([
     sb.from("cartes_revision").select("id", { count: "exact", head: true })
       .eq("profil_id", profilId).eq("actif", true).lte("prochaine", jourLocal()),
+    sb.from("cartes_revision").select("id", { count: "exact", head: true })
+      .eq("profil_id", profilId).eq("actif", true).eq("notion", NOTION_DICTEE).lte("prochaine", jourLocal()),
     sb.from("seances_revision").select("jour, nb_cartes, nb_sues")
       .eq("profil_id", profilId).gte("jour", jourLocal(-60)).order("jour", { ascending: false }),
   ]);
@@ -31,7 +33,7 @@ export async function etatRevisions(profilId = etat.profil.id) {
   // La serie compte aujourd'hui s'il y a eu une seance, sinon elle part d'hier
   let decalage = jours.has(jourLocal()) ? 0 : -1;
   while (jours.has(jourLocal(decalage))) { serie++; decalage--; }
-  return { dues: rDues.count ?? 0, serie, faiteAujourdHui: jours.has(jourLocal()), seances: rSeances.data ?? [] };
+  return { dues: rDues.count ?? 0, dictee: rDictee.count ?? 0, serie, faiteAujourdHui: jours.has(jourLocal()), seances: rSeances.data ?? [] };
 }
 
 // Cartes d'une lecon ou d'une fiche, creees une seule fois, en arriere-plan
@@ -82,9 +84,15 @@ export async function ecranReviser() {
   }
 
   const quota = Math.max(1, Number(p.cartes_par_jour ?? 10));
-  const { data, error } = await etat.supabase.from("cartes_revision").select("*")
-    .eq("profil_id", p.id).eq("actif", true).lte("prochaine", jourLocal())
-    .order("boite").order("prochaine").limit(quota);
+  // Les cartes « Dictée » du jour d'abord, hors limite ; les autres cartes jusqu'a la limite
+  const base = () => etat.supabase.from("cartes_revision").select("*")
+    .eq("profil_id", p.id).eq("actif", true).lte("prochaine", jourLocal());
+  const [rDictee, rAutres] = await Promise.all([
+    base().eq("notion", NOTION_DICTEE).order("date_creation").limit(50),
+    base().or("notion.is.null,notion.neq." + NOTION_DICTEE).order("boite").order("prochaine").limit(quota),
+  ]);
+  const error = rDictee.error || rAutres.error;
+  const data = error ? null : cartesDuJour(rDictee.data, rAutres.data, quota);
   if (error) {
     return ecranErreur("accueil", "Révisions indisponibles",
       /relation|does not exist|schema cache/i.test(error.message)
