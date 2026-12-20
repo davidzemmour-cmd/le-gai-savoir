@@ -71,3 +71,13 @@ export const NOTION_DICTEE = "Dictée";
 export const cartesDuJour = (dictee, autres, quota) => [...(dictee ?? []), ...(autres ?? []).slice(0, Math.max(1, Number(quota) || 1))];
 export const nombreDuJour = (dues, dictee, quota) =>
   Math.min(dictee, dues) + Math.min(Math.max(0, dues - dictee), Math.max(1, Number(quota) || 1));
+
+// Attente de « Réviser » (1.11.0) : meme presentation que la lecon, la fiche, le controle et la dictee
+// (titre, etapes, compteur de secondes, duree maximale). etapes : [{ texte, statut }], statut = en_cours | a_venir | fait.
+export function htmlPreparationCartes(secondes, etapes, duree) {
+  return '<h2 class="titre-main moyen">Préparation de vos cartes…</h2>' +
+    '<ol class="etapes">' + etapes.map((e) =>
+      '<li class="' + e.statut + '"><span class="puce"></span>' + e.texte + "</li>").join("") + "</ol>" +
+    '<div class="chrono">' + Math.max(0, Math.round(secondes)) + " s</div>" +
+    '<p class="aide">' + duree + " Gardez l'application ouverte et ne fermez pas cette page.</p>";
+}
