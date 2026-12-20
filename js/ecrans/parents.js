@@ -2,7 +2,7 @@
 // Le Gai Savoir - Espace parents : tableau de bord par membre de la famille
 // =====================================================================
 
-import { echapper } from "../outils.js";
+import { echapper, nombre } from "../outils.js";
 import { etat, miseEnPage, ecranAttente, ecranErreur, libelleNiveau } from "../commun.js";
 import { chargerParcours, ligneSupprimable, ligneNotion, brancherReviser, brancherSuppression } from "./parcours.js";
 import { etatRevisions, jourLocal } from "./reviser.js";
@@ -11,7 +11,6 @@ import { blocTravauxProposes, ouvrirProposer } from "./proposer.js";
 let membres = [];
 let choisi = null; // id du profil affiche
 
-const nombre = (x) => String(Math.round(Number(x) * 10) / 10).replace(".", ",");
 
 function depuis(iso) {
   if (!iso) return "jamais";

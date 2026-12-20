@@ -73,3 +73,37 @@ assert.match(textePourLecture("Bonjour.", "fr-FR", { alinea: true }), /^À la li
 // Les apostrophes et les traits d'union ne sont pas de la ponctuation
 assert.equal(textePourLecture("C'est peut-être l'été.", "fr-FR"), "C'est peut-être l'été, point.");
 console.log("Tous les tests de la dictée passent.");
+
+// ---- Cartes de revision d'une dictee (1.10.0) ----
+{
+  const { cartesDeDictee } = await import("../js/exercices.js");
+  const phrases = Array.from({ length: 6 }, (_, i) => "Le chat " + (i % 2 ? "mange" : "dort") + " mot" + i + " sagement.");
+  const q = {
+    donnees: { phrases: phrases.map((t, i) => ({ id: "p" + i, audio: t })) },
+    bonne_reponse: { phrases: Object.fromEntries(phrases.map((t, i) => ["p" + i, t])) },
+  };
+  // Aucune faute : aucune carte
+  q.reponse_donnee = { texte: phrases.join(" ") };
+  assert.equal(cartesDeDictee(q, "Français").length, 0);
+  // Quelques mots rates : une carte par mot, avec trou, verso et audio
+  q.reponse_donnee = { texte: phrases.join(" ").replace("sagement", "sagemant") };
+  const c = cartesDeDictee(q, "Français");
+  assert.ok(c.length >= 1 && c[0].recto.includes("_____") && c[0].audio.includes("Le chat") && c[0].verso.startsWith("sagement"));
+  // Plus de 10 mots rates : 10 cartes au maximum
+  q.reponse_donnee = { texte: "rien" };
+  assert.equal(cartesDeDictee(q, "Français").length, 10);
+  console.log("cartes de dictee : ok");
+}
+
+// ---- Affichage des nombres (1.10.0) : meme format partout ----
+{
+  const { nombre } = await import("../js/outils.js");
+  assert.equal(nombre(16), "16");
+  assert.equal(nombre("16.00"), "16");   // la base renvoie des textes comme "16.00"
+  assert.equal(nombre(0), "0");
+  assert.equal(nombre("0.00"), "0");
+  assert.equal(nombre(16.25), "16,25");  // note au quart de point, jamais arrondie au dixième
+  assert.equal(nombre(15.5), "15,5");
+  assert.ok(!/^1[.,]/.test(nombre(16)));
+  console.log("nombres : ok");
+}

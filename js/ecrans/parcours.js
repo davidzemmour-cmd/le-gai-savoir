@@ -3,7 +3,7 @@
 // et donnees de l'accueil
 // =====================================================================
 
-import { echapper, icone } from "../outils.js";
+import { echapper, icone, nombre } from "../outils.js";
 import { etat, miseEnPage, chargerMatieres, ecranAttente, ecranErreur } from "../commun.js";
 
 export const SEUIL_A_REVOIR = 60; // en %, en dessous une notion est "a revoir"
@@ -13,11 +13,14 @@ const TYPES = {
   fiche: { libelle: "Fiche", pluriel: "Fiches", icone: "fiche", classe: "fiche" },
   controle: { libelle: "Contrôle", pluriel: "Contrôles", icone: "controle", classe: "controle" },
 };
+// Une dictée est un contrôle de nature « dictee » : étiquette et filtre à part
+const LIBELLE_DICTEE = { libelle: "Dictée", pluriel: "Dictées" };
+const typeAffiche = (e) => (e.dictee ? "dictee" : e.type);
+
 
 // Filtres gardes pendant la session
 const filtres = { type: "tout", matiere: "" };
 
-const nombre = (x) => String(Math.round(Number(x) * 10) / 10).replace(".", ",");
 
 function dateRelative(iso) {
   const d = new Date(iso);
@@ -55,9 +58,9 @@ export async function chargerParcours(profilId = etat.profil.id) {
     dernieres("fiches"),
     (async () => {
       // Les controles prepares par un parent et pas encore envoyes sont caches (script 15)
-      let r = await sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin").eq("profil_id", id)
+      let r = await sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin, nature").eq("profil_id", id)
         .eq("en_attente_envoi", false).order("date_debut", { ascending: false }).limit(200);
-      if (r.error && /en_attente_envoi/i.test(r.error.message)) {
+      if (r.error && /en_attente_envoi|nature/i.test(r.error.message)) {
         r = await sb.from("controles").select("id, matiere_id, theme, statut, note_sur_20, date_debut, date_fin").eq("profil_id", id)
           .order("date_debut", { ascending: false }).limit(200);
       }
@@ -72,7 +75,7 @@ export async function chargerParcours(profilId = etat.profil.id) {
     ...(rf.data ?? []).map((x) => ({ type: "fiche", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_creation, version: x.version })),
     ...(rc.data ?? []).map((x) => ({
       type: "controle", id: x.id, theme: x.theme, matiere: parId[x.matiere_id], date: x.date_fin || x.date_debut,
-      statut: x.statut, note: x.note_sur_20,
+      statut: x.statut, note: x.note_sur_20, dictee: x.nature === "dictee",
     })),
   ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -103,7 +106,7 @@ export function ligneElement(e) {
   return '<a class="element ' + t.classe + '" href="#/' + e.type + "/" + e.id + '">' +
     '<span class="pictogramme">' + icone(t.icone, 22) + "</span>" +
     '<span class="texte"><span class="titre">' + echapper(e.theme) + "</span>" +
-    '<span class="details">' + t.libelle + (e.version > 1 ? " v" + e.version : "") + " · " + echapper(e.matiere ? e.matiere.libelle : "") + " · " + dateRelative(e.date) + "</span></span>" +
+    '<span class="details">' + (e.dictee ? LIBELLE_DICTEE.libelle : t.libelle) + (e.version > 1 ? " v" + e.version : "") + " · " + echapper(e.matiere ? e.matiere.libelle : "") + " · " + dateRelative(e.date) + "</span></span>" +
     droite + "</a>";
 }
 
@@ -111,7 +114,7 @@ export function ligneElement(e) {
 export function ligneSupprimable(e) {
   if (!etat.profil.est_parent) return ligneElement(e);
   return '<div class="ligne-supprimable">' + ligneElement(e) +
-    '<button type="button" class="supprimer" data-suppr-type="' + e.type + '" data-suppr-id="' + e.id + '" data-suppr-theme="' + echapper(e.theme) +
+    '<button type="button" class="supprimer" data-suppr-type="' + e.type + '" data-suppr-id="' + e.id + '" data-suppr-theme="' + echapper(e.theme) + (e.dictee ? '" data-suppr-dictee="1' : "") +
     '" aria-label="Supprimer ' + echapper(e.theme) + '" title="Supprimer">' +
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>';
@@ -119,7 +122,7 @@ export function ligneSupprimable(e) {
 
 export function brancherSuppression(prenom, apres) {
   document.querySelectorAll("[data-suppr-id]").forEach((b) => b.addEventListener("click", async () => {
-    const nature = { lecon: "la leçon", fiche: "la fiche", controle: "le contrôle" }[b.dataset.supprType];
+    const nature = b.dataset.supprDictee ? "la dictée" : { lecon: "la leçon", fiche: "la fiche", controle: "le contrôle" }[b.dataset.supprType];
     const consequences = b.dataset.supprType === "controle"
       ? "La note, les réponses et les cartes de révision liées seront effacées ; la moyenne sera recalculée."
       : "Toutes ses versions et les cartes de révision liées seront effacées.";
@@ -180,7 +183,7 @@ function dessiner(d, garderDefilement = false) {
   if (filtres.matiere && !matieresUtilisees.some((m) => m.code === filtres.matiere)) filtres.matiere = "";
 
   const visibles = d.elements.filter((e) =>
-    (filtres.type === "tout" || e.type === filtres.type) &&
+    (filtres.type === "tout" || typeAffiche(e) === filtres.type) &&
     (!filtres.matiere || (e.matiere && e.matiere.code === filtres.matiere)));
 
   // Moyenne par matiere (controles corriges)
@@ -219,8 +222,8 @@ function dessiner(d, garderDefilement = false) {
   const blocHistorique =
     '<section class="bloc-parcours"><h2>Historique</h2>' +
     '<div class="filtres">' +
-    ["tout", "lecon", "fiche", "controle"].map((t) => '<button type="button" class="pastille-choix petit' + (filtres.type === t ? " choisi" : "") +
-      '" data-filtre="' + t + '">' + (t === "tout" ? "Tout" : TYPES[t].pluriel) + "</button>").join("") +
+    ["tout", "lecon", "fiche", "controle", "dictee"].map((t) => '<button type="button" class="pastille-choix petit' + (filtres.type === t ? " choisi" : "") +
+      '" data-filtre="' + t + '">' + (t === "tout" ? "Tout" : t === "dictee" ? LIBELLE_DICTEE.pluriel : TYPES[t].pluriel) + "</button>").join("") +
     (matieresUtilisees.length > 1
       ? '<select id="cmbFiltreMatiere" class="saisie petit"><option value="">Toutes les matières</option>' +
         matieresUtilisees.map((m) => '<option value="' + echapper(m.code) + '"' + (filtres.matiere === m.code ? " selected" : "") + ">" +

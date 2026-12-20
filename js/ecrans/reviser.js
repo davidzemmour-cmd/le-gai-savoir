@@ -4,6 +4,7 @@
 // =====================================================================
 
 import { echapper } from "../outils.js";
+import { lire, textePourLecture, oralDisponible, langueDictee } from "../oral.js";
 import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur } from "../commun.js";
 
 const INTERVALLES = { 1: 1, 2: 3, 3: 7, 4: 16, 5: 35 };
@@ -136,6 +137,9 @@ function afficherCarte(file, index, r, libelle, total) {
     (c.notion ? '<span class="etiquette-notion">' + echapper(c.notion) + "</span>" : "") +
     (c.rattrapage ? '<span class="etiquette-notion">2e essai</span>' : "") + "</div>" +
     '<p class="recto">' + echapper(c.recto) + "</p>" +
+    (c.audio && oralDisponible()
+      ? '<p><button type="button" class="btn-ecoute" id="btnEcouteCarte" aria-label="Écouter">🔊 Écouter</button> ' +
+        '<button type="button" class="btn-ecoute lent" id="btnEcouteLent" aria-label="Écouter lentement">🐢 Lentement</button></p>' : "") +
     (qcm
       ? '<div class="choix-revision">' + c.choix.map((ch, i) =>
           '<button type="button" class="choix-carte" data-choix="' + i + '">' + echapper(ch) + "</button>").join("") + "</div>"
@@ -144,6 +148,12 @@ function afficherCarte(file, index, r, libelle, total) {
     "</section>";
   miseEnPage("accueil", html);
 
+  if (c.audio) {
+    const langue = langueDictee(libelle(c.matiere_id));
+    const dire = (lent) => lire(textePourLecture(c.audio, langue), langue, { lent });
+    document.getElementById("btnEcouteCarte")?.addEventListener("click", () => dire(false));
+    document.getElementById("btnEcouteLent")?.addEventListener("click", () => dire(true));
+  }
   const zone = document.getElementById("zoneVerso");
   const montrerVerso = (juste) => {
     zone.innerHTML = '<div class="verso">' + echapper(c.verso) + "</div>";

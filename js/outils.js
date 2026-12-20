@@ -5,6 +5,10 @@
 // Restes de notation LaTeX laisses par les IA ("$\rightarrow$", parfois abime en "$<retour>ightarrow$")
 const SYMBOLES = { rightarrow: "→", to: "→", Rightarrow: "⇒", leftarrow: "←", Leftarrow: "⇐", times: "×",
   leq: "≤", geq: "≥", neq: "≠", approx: "≈", infty: "∞", degree: "°", cdot: "·", div: "÷" };
+// Nombre affiche a la francaise, partout pareil (copie, bilans, historique, parents) :
+// virgule, deux decimales au plus ; 16 -> "16", 16.25 -> "16,25", "16.00" -> "16".
+export const nombre = (x) => String(Math.round(Number(x) * 100) / 100).replace(".", ",");
+
 export function nettoyerLatex(texte) {
   return String(texte ?? "")
     .replace(/\$\s*(?:\\|\r)?(r?ightarrow|Rightarrow|leftarrow|Leftarrow|to|times|leq|geq|neq|approx|infty|degree|cdot|div)\s*\$/g,
