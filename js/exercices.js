@@ -22,7 +22,8 @@
 // =====================================================================
 
 import { echapper } from "./outils.js";
-import { lire as lireTexte, arreter, oralDisponible, langueDictee, creerChoixVoix } from "./oral.js";
+import { lire as lireTexte, arreter, oralDisponible, langueDictee, creerChoixVoix, textePourLecture } from "./oral.js";
+import { corrigerDictee, pointsParFaute, MAX_PHRASES_COURTE } from "./dictee.js";
 
 export const TYPES_STRUCTURES = ["tableau", "trous", "appariement", "classement", "probleme", "dictee"];
 export const estStructure = (q) => TYPES_STRUCTURES.includes(q.type);
@@ -73,26 +74,13 @@ function noteCase(attendu, donne) {
 }
 const classeNote = (n) => (n === 1 ? "ok" : n > 0 ? "presque" : "ko");
 
-// Note d'une phrase de dictee, meme regle que le serveur : mot a mot, ponctuation et casse ignorees,
-// mot juste a l'accent pres = 0,5 (sauf en francais), mots en trop penalises
-function motsDictee(t) {
-  return String(t ?? "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.,;:!?¿¡"«»()[\]…–—]/g, " ")
-    .split(/\s+/).map((m) => m.replace(/^'+|'+$/g, "")).filter((m) => m !== "");
+// ---- Dictee : un seul champ, correction mot a mot (js/dictee.js) ----
+// Reponse enregistree : { texte: "..." }. Les anciennes copies (une reponse par phrase) sont recollees.
+function texteDictee(rep, d) {
+  if (rep && typeof rep.texte === "string") return rep.texte;
+  return (d?.phrases ?? []).map((p) => String(rep?.[p.id] ?? "").trim()).filter(Boolean).join(" ");
 }
-function noteDictee(attendu, donne) {
-  let meilleur = 0;
-  for (const v of Array.isArray(attendu) ? attendu : [attendu]) {
-    const a = motsDictee(v), b = motsDictee(donne);
-    if (!a.length || !b.length) continue;
-    const t = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-      const m = a[i - 1] === b[j - 1] ? 1 : (!orthoStricte && sansAccents(a[i - 1]) === sansAccents(b[j - 1]) ? 0.5 : 0);
-      t[i][j] = Math.max(t[i - 1][j], t[i][j - 1], t[i - 1][j - 1] + m);
-    }
-    meilleur = Math.max(meilleur, t[a.length][b.length] / Math.max(a.length, b.length));
-  }
-  return meilleur;
-}
+const phrasesJustes = (d, sol) => (d.phrases ?? []).map((p) => String(premier(sol?.phrases?.[p.id]) || p.audio || ""));
 
 function aDesValeurs(v) {
   if (v == null) return false;
@@ -199,16 +187,24 @@ export function htmlSaisie(q, brouillon) {
 
   if (q.type === "dictee") {
     const possible = oralDisponible() && langueOrale;
-    return '<div class="exo exo-dictee" data-exo="' + id + '" data-langue="' + echapper(langueOrale ?? "") + '">' +
-      (possible ? '<p class="aide">Appuyez sur « Écouter », puis écrivez la phrase exactement comme vous l\'entendez. Vous pouvez la réécouter.</p>'
-        : '<p class="aide">Cet appareil ne sait pas lire à voix haute : demandez à un parent de vous dicter les phrases.</p>') +
-      '<ol class="parties">' + (d.phrases ?? []).map((p, n) =>
-        '<li class="partie"><div class="boutons-dictee">' + (possible
-          ? '<button type="button" class="btn-ecoute" data-audio="' + echapper(p.audio) + '">🔊 Écouter</button>' +
-            '<button type="button" class="btn-ecoute lent" data-audio="' + echapper(p.audio) + '" data-lent="1">🐢 Lentement</button>'
-          : "") + "</div>" +
-        '<textarea class="dictee-saisie" rows="2" data-p="' + echapper(p.id) + '" aria-label="Phrase ' + (n + 1) + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
-        echapper(saved[p.id] ?? "") + "</textarea></li>").join("") + "</ol></div>";
+    const phrases = (d.phrases ?? []).map((p) => ({ audio: String(p.audio ?? ""), alinea: !!p.alinea }));
+    const longue = phrases.length > MAX_PHRASES_COURTE;
+    return '<div class="exo exo-dictee" data-exo="' + id + '" data-langue="' + echapper(langueOrale ?? "") + '" data-phrases="' + echapper(JSON.stringify(phrases)) + '">' +
+      (possible
+        ? '<p class="aide">Écoutez chaque phrase, puis écrivez-la à la suite dans le grand cadre, exactement comme vous l\'entendez. ' +
+          "La ponctuation est dite à voix haute (« virgule », « point », « à la ligne »…) : écrivez-la aussi. Vous pouvez réécouter la phrase en cours.</p>" +
+          '<div class="lecteur-dictee ne-pas-imprimer" role="group" aria-label="Lecteur de la dictée">' +
+          '<div class="etat-lecteur" role="status" aria-live="polite"></div>' +
+          '<div class="boutons-dictee">' +
+          '<button type="button" class="btn-ecoute suivante" data-act="suivante">▶ Phrase suivante</button>' +
+          '<button type="button" class="btn-ecoute suivante lent" data-act="suivante-lent">🐢 Phrase suivante, lentement</button></div>' +
+          '<div class="boutons-dictee">' +
+          '<button type="button" class="btn-ecoute" data-act="relire">🔊 Relire la phrase</button>' +
+          '<button type="button" class="btn-ecoute lent" data-act="relire-lent">🐢 Relire la phrase lentement</button>' +
+          '<button type="button" class="btn-ecoute" data-act="tout">🔁 Tout réécouter</button></div></div>'
+        : '<p class="aide">Cet appareil ne sait pas lire à voix haute : demandez à un parent de vous dicter le texte.</p>') +
+      '<textarea class="dictee-saisie" rows="' + (longue ? 14 : 6) + '" aria-label="Votre dictée" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
+      'writingsuggestions="false" data-gramm="false" data-enable-grammarly="false" enterkeyhint="enter">' + echapper(texteDictee(saved, d)) + "</textarea></div>";
   }
 
   if (q.type === "probleme") {
@@ -252,10 +248,7 @@ export function brancherExercices(racine, lectureSeule = false) {
       const c = creerChoixVoix(bloc.dataset.langue);
       if (c) bloc.insertBefore(c, bloc.querySelector("ol"));
     }
-    bloc.querySelectorAll(".btn-ecoute").forEach((b) => {
-      if (lectureSeule) { b.disabled = true; return; }
-      b.addEventListener("click", () => lireTexte(b.dataset.audio, bloc.dataset.langue, { lent: b.dataset.lent === "1" }));
-    });
+    brancherLecteur(bloc, lectureSeule);
   });
   racine.querySelectorAll(".exo-classement").forEach((bloc) => {
     const liste = bloc.querySelector(".liste-classement");
@@ -295,8 +288,7 @@ export function lireSaisie(q) {
     rep = {};
     bloc.querySelectorAll("select[data-g]").forEach((s) => { rep[s.dataset.g] = s.value; });
   } else if (q.type === "dictee") {
-    rep = {};
-    bloc.querySelectorAll(".dictee-saisie").forEach((t) => { rep[t.dataset.p] = t.value.trim(); });
+    rep = { texte: bloc.querySelector(".dictee-saisie")?.value.trim() ?? "" };
   } else if (q.type === "probleme") {
     rep = {};
     bloc.querySelectorAll(".part-saisie").forEach((el) => {
@@ -339,8 +331,13 @@ export function htmlPapier(q) {
       '</ol></div><p class="aide">Écrivez dans chaque case la lettre qui correspond.</p>';
   }
   if (q.type === "dictee") {
-    return '<p class="aide">Un parent lit chaque phrase à voix haute (deux fois). Écrivez-la exactement comme vous l\'entendez.</p><ol class="parties parties-papier">' +
-      (d.phrases ?? []).map(() => '<li class="partie"><div class="ligne-dictee"></div><div class="ligne-dictee"></div></li>').join("") + "</ol>";
+    // Une page de lignes : de quoi tenir le texte (environ 9 mots par ligne) plus une marge pour les retours a la ligne
+    const phrases = (d.phrases ?? []);
+    const mots = phrases.reduce((t, p) => t + String(p.audio ?? "").split(/\s+/).filter(Boolean).length, 0);
+    const lignes = Math.min(30, Math.max(8, Math.ceil(mots / 8) + Math.max(2, phrases.length > MAX_PHRASES_COURTE ? 4 : 1)));
+    return '<p class="aide">Un parent lit le texte phrase par phrase, deux fois chacune, en disant la ponctuation à voix haute (« virgule », « point », « à la ligne »…). ' +
+      "Écrivez le texte à la suite, exactement comme vous l'entendez.</p>" +
+      '<div class="lignes-dictee-papier">' + '<div class="ligne-dictee"></div>'.repeat(lignes) + "</div>";
   }
   if (q.type === "probleme") {
     return '<ol class="parties parties-papier">' + (d.parties ?? []).map((p) => {
@@ -366,44 +363,59 @@ export function htmlPapier(q) {
 
 function pasDeReponse() { return "<i>pas de réponse</i>"; }
 
-// Colore chaque mot ecrit : juste, juste a l'accent pres, faux (meme alignement que la note)
-function motsColores(attendu, donne) {
-  const a = motsDictee(premier(attendu));
-  const ecrits = String(donne).trim().split(/\s+/).map((brut) => ({ brut, mot: motsDictee(brut).join(" ") }));
-  const utiles = ecrits.filter((x) => x.mot);
-  const vaut = (x, y) => x === y ? 1 : (!orthoStricte && sansAccents(x) === sansAccents(y) ? 0.5 : 0);
-  const t = Array.from({ length: a.length + 1 }, () => new Array(utiles.length + 1).fill(0));
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= utiles.length; j++) {
-    t[i][j] = Math.max(t[i - 1][j], t[i][j - 1], t[i - 1][j - 1] + vaut(a[i - 1], utiles[j - 1].mot));
-  }
-  utiles.forEach((x) => { x.classe = "ko"; });
-  for (let i = a.length, j = utiles.length; i > 0 && j > 0;) {
-    const v = vaut(a[i - 1], utiles[j - 1].mot);
-    if (v > 0 && t[i][j] === t[i - 1][j - 1] + v) { utiles[j - 1].classe = v === 1 ? "ok" : "presque"; i--; j--; }
-    else if (t[i][j] === t[i - 1][j]) i--;
-    else j--;
-  }
-  return ecrits.map((x) => x.classe && x.classe !== "ok" ? '<span class="mot-rendu ' + x.classe + '">' + echapper(x.brut) + "</span>" : echapper(x.brut)).join(" ");
-}
-
-function boutonsPhrase(p) {
+// Boutons de reecoute d'une phrase (copie corrigee)
+function boutonsPhrase(audio, alinea) {
   if (!oralDisponible() || !langueOrale) return "";
-  const commun = '<button type="button" class="btn-ecoute petit" data-audio="' + echapper(p.audio) + '" data-langue="' + echapper(langueOrale) + '"';
-  return ' <span class="ecoute-phrase">' + commun + ' aria-label="Écouter">🔊</button>' + commun + ' data-lent="1" aria-label="Écouter lentement">🐢</button></span>';
+  const commun = '<button type="button" class="btn-ecoute petit" data-audio="' + echapper(audio) + '" data-langue="' + echapper(langueOrale) + '"' + (alinea ? ' data-alinea="1"' : "");
+  return ' <span class="ecoute-phrase">' + commun + ' aria-label="Écouter la phrase">🔊</button>' + commun + ' data-lent="1" aria-label="Écouter la phrase lentement">🐢</button></span>';
 }
 
-// Dictee corrigee : chaque phrase ecrite, suivie de la phrase juste
+const MOTIFS = { majuscule: "majuscule", accent: "accent", "accent et majuscule": "accent et majuscule", mot: "mot faux" };
+const signe = (t) => (t ? echapper(t) : "∅");
+
+// Un mot de la copie corrigee, colore : vert (juste), orange (demi-faute), rouge (faute)
+function elementHtml(e) {
+  if (e.type === "oublie") {
+    return '<span class="mot-rendu ko oublie" title="Mot oublié : vous deviez écrire « ' + echapper(e.attendu) + ' »">[' + echapper(e.attendu) + "]</span>" + (e.apres ? echapper(e.apres) : "");
+  }
+  if (e.type === "trop") {
+    return '<span class="mot-rendu ko trop" title="Mot en trop">' + echapper(e.ecrit) + "</span>" + (e.apres ? echapper(e.apres) : "");
+  }
+  const classe = e.valeur === 0 ? "ok" : e.valeur < 1 ? "presque" : "ko";
+  const titre = e.valeur === 0 ? "" : ' title="' + echapper(MOTIFS[e.motif] ?? "") + " : " + echapper(e.attendu) + '"';
+  let h = '<span class="mot-rendu ' + classe + '"' + titre + ">" + echapper(e.ecrit) + "</span>";
+  if (e.ponct) {
+    h += '<span class="mot-rendu presque ponct" title="Ponctuation : attendu « ' + echapper(e.ponct.attendu || "rien") + ' »">' + signe(e.ponct.ecrit) + "</span>";
+  } else {
+    h += echapper(e.apres ?? "");
+  }
+  return h;
+}
+
+// Dictee corrigee : le texte ecrit, colore, phrase par phrase (avec les mots oublies), puis la phrase juste a reecouter
 function dicteeRendue(q) {
   const d = lire(q.donnees) ?? {};
   const sol = lire(q.bonne_reponse);
   const rep = lire(q.reponse_donnee) ?? {};
-  return '<div class="exo-rendu copie-dictee"><ol class="parties">' + (d.phrases ?? []).map((p) => {
-    const donne = String(rep[p.id] ?? "").trim();
-    const attendu = sol?.phrases ? premier(sol.phrases[p.id]) || p.audio : "";
-    return '<li class="partie"><div class="phrase-ecrite">' +
-      (!donne ? "<i>pas de réponse</i>" : attendu ? motsColores(attendu, donne) : echapper(donne)) + "</div>" +
-      (attendu ? '<div class="phrase-juste"><b class="reponse-juste">' + echapper(attendu) + "</b>" + boutonsPhrase(p) + "</div>" : "") + "</li>";
-  }).join("") + "</ol></div>";
+  const ecrit = texteDictee(rep, d).trim();
+  const phrases = phrasesJustes(d, sol);
+  if (!ecrit) return pasDeReponse();
+  if (!sol?.phrases) return '<div class="exo-rendu">' + echapper(ecrit) + "</div>";
+  const r = corrigerDictee(phrases, ecrit, { stricte: orthoStricte });
+  const parPhrase = phrases.map(() => []);
+  r.elements.forEach((e) => parPhrase[Math.min(e.phrase, phrases.length - 1)].push(e));
+  const bilan = r.fautes === 0 ? "Aucune faute : bravo !" :
+    "Fautes : " + String(r.fautes).replace(".", ",") + " (" + pointsParFaute(phrases.length) + " point" + (pointsParFaute(phrases.length) > 1 ? "s" : "") + " par faute entière).";
+  return '<div class="exo-rendu copie-dictee">' +
+    '<p class="legende-dictee"><span class="mot-rendu ok">juste</span> <span class="mot-rendu presque">demi-faute</span> <span class="mot-rendu ko">faute</span> ' +
+    '<span class="mot-rendu ko oublie">[mot oublié]</span></p>' +
+    '<ol class="parties">' + phrases.map((juste, k) => {
+      const p = (d.phrases ?? [])[k] ?? {};
+      return '<li class="partie"><div class="phrase-ecrite">' + (k === 0 && r.debut ? '<span class="mot-rendu presque ponct">' + signe(r.debut.ecrit) + "</span> " : "") +
+        parPhrase[k].map(elementHtml).join(" ") + "</div>" +
+        '<div class="phrase-juste"><b class="reponse-juste">' + echapper(juste) + "</b>" + boutonsPhrase(String(p.audio ?? juste), !!p.alinea && k > 0) + "</div></li>";
+    }).join("") + "</ol>" +
+    '<p class="aide bilan-dictee">' + bilan + "</p></div>";
 }
 
 export function htmlReponseEleve(q) {
@@ -477,12 +489,17 @@ export function htmlCorrige(q) {
         (i >= 0 ? "<b>" + lettre(i) + ".</b> " + echapper(d.droite[i].texte) : "") + "</div>";
     }).join("");
   } else if (q.type === "dictee") {
-    const ecoute = oralDisponible() && langueOrale;
-    corps = '<ol class="parties">' + (d.phrases ?? []).map((p) => '<li class="partie"><b class="reponse-juste">' +
-      echapper(premier(sol.phrases?.[p.id]) || p.audio) + "</b>" + (ecoute
-        ? ' <button type="button" class="btn-ecoute petit" data-audio="' + echapper(p.audio) + '" data-langue="' + echapper(langueOrale) + '">🔊</button>' +
-          ' <button type="button" class="btn-ecoute petit" data-audio="' + echapper(p.audio) + '" data-langue="' + echapper(langueOrale) + '" data-lent="1">🐢</button>'
-        : "") + "</li>").join("") + "</ol>";
+    // Texte a dicter : phrases numerotees, un paragraphe a chaque alinea
+    const paragraphes = [];
+    (d.phrases ?? []).forEach((p, k) => {
+      if (!paragraphes.length || (p.alinea && k > 0)) paragraphes.push([]);
+      paragraphes[paragraphes.length - 1].push('<span class="phrase-numerotee"><sup class="num-phrase">' + (k + 1) + "</sup> " +
+        echapper(premier(sol.phrases?.[p.id]) || p.audio) + "</span>");
+    });
+    corps = '<div class="texte-dictee-parents">' + paragraphes.map((l) => "<p>" + l.join(" ") + "</p>").join("") + "</div>" +
+      '<p class="aide">Dictez phrase par phrase (deux fois), en disant la ponctuation à voix haute : « virgule », « point », « à la ligne ». ' +
+      "Barème : 20 points, moins " + pointsParFaute((d.phrases ?? []).length) + " point" + (pointsParFaute((d.phrases ?? []).length) > 1 ? "s" : "") +
+      " par faute ; une demi-faute (majuscule ou ponctuation oubliée ou fausse" + (orthoStricte ? "" : ", accent oublié") + ") compte pour moitié.</p>";
   } else if (q.type === "probleme") {
     corps = '<ol class="parties">' + (d.parties ?? []).map((p) =>
       '<li class="partie"><div class="consigne-partie">' + echapper(p.consigne) + '</div><b class="reponse-juste">' +
@@ -543,10 +560,65 @@ function tableauRendu(d, cellule) {
       }).join("") + "</tr>").join("") + "</tbody></table></div>";
 }
 
+// ---------------------------------------------------------------------
+// Lecteur de la dictee : un seul jeu de boutons, phrase apres phrase
+// ---------------------------------------------------------------------
+
+function brancherLecteur(bloc, lectureSeule) {
+  const zone = bloc.querySelector(".lecteur-dictee");
+  if (!zone) return;
+  const langue = bloc.dataset.langue;
+  let phrases = [];
+  try { phrases = JSON.parse(bloc.dataset.phrases || "[]"); } catch (e) { /* rien */ }
+  const total = phrases.length;
+  const etatBloc = bloc.querySelector(".etat-lecteur");
+  const bouton = (a) => zone.querySelector('[data-act="' + a + '"]');
+  let courante = -1;   // index de la phrase en cours (-1 : aucune lue)
+  let enTout = false;  // vrai pendant « Tout réécouter »
+
+  if (!lectureSeule && !bloc.querySelector(".choix-voix") && langue) {
+    const c = creerChoixVoix(langue);
+    if (c) bloc.insertBefore(c, zone);
+  }
+
+  const texteDe = (k) => textePourLecture(phrases[k].audio, langue, { alinea: !!phrases[k].alinea && k > 0 });
+  const termine = () => courante >= total - 1;
+  const maj = () => {
+    const fini = termine();
+    bouton("suivante").disabled = lectureSeule || fini;
+    bouton("suivante-lent").disabled = lectureSeule || fini;
+    bouton("relire").disabled = lectureSeule || courante < 0;
+    bouton("relire-lent").disabled = lectureSeule || courante < 0;
+    bouton("tout").disabled = lectureSeule || !fini;
+    etatBloc.textContent = courante < 0 ? "Appuyez sur « Phrase suivante » pour commencer (" + total + " phrase" + (total > 1 ? "s" : "") + ")."
+      : fini ? "Dictée terminée (" + total + " phrases). Relisez-vous, puis rendez votre copie. Vous pouvez tout réécouter."
+      : "Phrase " + (courante + 1) + " sur " + total + ".";
+  };
+  const dire = (k, lent, fin) => lireTexte(texteDe(k), langue, { lent, fin });
+
+  const suivante = (lent) => { if (termine() || !total) return; enTout = false; courante++; maj(); dire(courante, lent); };
+  const relire = (lent) => { if (courante < 0) return; enTout = false; dire(courante, lent); };
+  const tout = () => {
+    if (!termine()) return;
+    enTout = true;
+    const lireDepuis = (k) => {
+      if (!enTout || k >= total) { enTout = false; return; }
+      if (!dire(k, false, () => setTimeout(() => lireDepuis(k + 1), 900))) enTout = false;
+    };
+    lireDepuis(0);
+  };
+  bouton("suivante").addEventListener("click", () => suivante(false));
+  bouton("suivante-lent").addEventListener("click", () => suivante(true));
+  bouton("relire").addEventListener("click", () => relire(false));
+  bouton("relire-lent").addEventListener("click", () => relire(true));
+  bouton("tout").addEventListener("click", tout);
+  maj();
+}
+
 // Reecoute dans la correction (boutons ajoutes apres coup dans les corriges)
 if (typeof document !== "undefined") {
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.(".corrige .btn-ecoute, .copie-dictee .btn-ecoute");
-    if (b) lireTexte(b.dataset.audio, b.dataset.langue, { lent: b.dataset.lent === "1" });
+    if (b) lireTexte(textePourLecture(b.dataset.audio, b.dataset.langue, { alinea: b.dataset.alinea === "1" }), b.dataset.langue, { lent: b.dataset.lent === "1" });
   });
 }
