@@ -14,13 +14,11 @@ const TYPES = {
   lecon: { libelle: "Leçon", bouton: "Préparer ma leçon" },
   fiche: { libelle: "Fiche", bouton: "Préparer ma fiche" },
   controle: { libelle: "Contrôle", bouton: "Préparer mon contrôle" },
-  dictee: { libelle: "Dictée", bouton: "Préparer ma dictée" }, // un controle compose d'une seule dictee
 };
-// La dictee n'existe que pour les langues et le francais (meme regle que generer-contenu)
-const permetDictee = (m) => ["anglais", "espagnol", "allemand", "latin", "grec_ancien"].includes(m.code) || /fran[cç]ais/i.test(m.code + " " + m.libelle);
+// La dictee a desormais son propre ecran (#/dictee, bouton « Une dictée » de l'accueil)
 
 // Choix en cours (gardes si l'on revient sur l'ecran pendant la session)
-const choix = { type: "lecon", matiere: null, toutesMatieres: false, theme: "", niveau: null, documents: new Set(), mode: "documents_et_recherche", longueur: "courte" };
+const choix = { type: "lecon", matiere: null, toutesMatieres: false, theme: "", niveau: null, documents: new Set(), mode: "documents_et_recherche" };
 
 // Les choix survivent a un rechargement de la page (ex. telephone qui recharge l'appli)
 const CLE_CHOIX = "gai-savoir-demande";
@@ -36,6 +34,7 @@ let enCours = false;
 
 export async function ecranApprendre(typeDemande) {
   const p = etat.profil;
+  if (typeDemande === "dictee") { location.hash = "#/dictee"; return; } // ancien lien
   if (typeDemande && TYPES[typeDemande]) choix.type = typeDemande;
   if (etat.preselection) {
     const pre = etat.preselection;
@@ -47,7 +46,7 @@ export async function ecranApprendre(typeDemande) {
     for (const id of pre.documents ?? []) choix.documents.add(id);
     if (pre.niveau && p.est_parent) choix.niveau = pre.niveau;
   }
-  if ((choix.type === "controle" || choix.type === "dictee") && !p.controles_actifs) choix.type = "lecon";
+  if (!TYPES[choix.type] || (choix.type === "controle" && !p.controles_actifs)) choix.type = "lecon";
   if (!choix.niveau) choix.niveau = p.niveau;
 
   let matieres;
@@ -76,13 +75,9 @@ async function chargerDocuments() {
 // ---------------------------------------------------------------------
 
 function dessiner(toutesLesMatieres) {
-  let matieres = toutesLesMatieres;
+  const matieres = toutesLesMatieres;
   const p = etat.profil;
-  const types = Object.keys(TYPES).filter((t) => (t !== "controle" && t !== "dictee") || p.controles_actifs);
-  if (choix.type === "dictee") {
-    matieres = matieres.filter(permetDictee);
-    if (!matieres.some((m) => m.code === choix.matiere)) choix.matiere = matieres[0]?.code ?? null;
-  }
+  const types = Object.keys(TYPES).filter((t) => t !== "controle" || p.controles_actifs);
 
   const indexChoisie = matieres.findIndex((m) => m.code === choix.matiere);
   const visibles = choix.toutesMatieres || indexChoisie >= NB_MATIERES_VISIBLES
@@ -114,13 +109,6 @@ function dessiner(toutesLesMatieres) {
     '<input id="txtTheme" class="saisie" type="text" maxlength="300" value="' + echapper(choix.theme) + '" ' +
     'placeholder="ex. les fractions, Jeanne d\'Arc, la photosynthèse">' +
     '<div class="aide">Un épisode, un personnage, une notion… Facultatif si vous joignez votre cours.</div></section>' +
-
-    (choix.type === "dictee"
-      ? '<section class="bloc"><div class="question">Quelle longueur ?</div><div class="choix-type">' +
-        [["courte", "Courte (5 phrases)"], ["longue", "Longue (10 phrases)"]].map(([v, t]) =>
-          '<button type="button" class="pastille-choix' + (choix.longueur === v ? " choisi" : "") + '" data-longueur="' + v +
-          '" aria-pressed="' + (choix.longueur === v) + '">' + t + "</button>").join("") + "</div></section>"
-      : "") +
 
     // Niveau (parents seulement)
     (p.est_parent
@@ -196,9 +184,6 @@ function brancher(matieres) {
 
   document.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => {
     garderTheme(); choix.type = b.dataset.type; dessiner(matieres);
-  }));
-  document.querySelectorAll("[data-longueur]").forEach((b) => b.addEventListener("click", () => {
-    garderTheme(); choix.longueur = b.dataset.longueur; dessiner(matieres);
   }));
   document.querySelectorAll("[data-matiere]").forEach((b) => b.addEventListener("click", () => {
     garderTheme(); choix.matiere = b.dataset.matiere; dessiner(matieres);
@@ -328,8 +313,7 @@ async function preparer(matieres) {
   montrerErreur("");
 
   enCours = true;
-  const dictee = choix.type === "dictee";
-  const type = dictee ? "controle" : choix.type;
+  const type = choix.type;
   const form = document.getElementById("formDemande");
   const prog = document.getElementById("secProgression");
   form.hidden = true;
@@ -347,7 +331,7 @@ async function preparer(matieres) {
     const secondes = Math.round((Date.now() - debut) / 1000);
     prog.innerHTML =
       '<h2 class="titre-main moyen">Préparation de votre ' +
-      (dictee ? "dictée" : type === "lecon" ? "leçon" : type === "fiche" ? "fiche" : "contrôle") + "…</h2>" +
+      (type === "lecon" ? "leçon" : type === "fiche" ? "fiche" : "contrôle") + "…</h2>" +
       '<ol class="etapes">' + etapes.map((e) =>
         '<li class="' + etatEtapes[e.cle] + '"><span class="puce"></span>' + e.texte + "</li>").join("") + "</ol>" +
       '<div class="chrono">' + secondes + " s</div>" +
@@ -366,8 +350,6 @@ async function preparer(matieres) {
       mode_sources: docs.length ? choix.mode : "recherche",
     };
     if (etat.profil.est_parent && choix.niveau && choix.niveau !== etat.profil.niveau) corps.niveau = choix.niveau;
-
-    if (dictee) corps.dictee = { longueur: choix.longueur };
 
     const redige = await appelerFonction("generer-contenu", corps);
     etatEtapes.redaction = "fait";

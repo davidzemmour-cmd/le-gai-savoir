@@ -7,6 +7,7 @@
 import { echapper } from "../outils.js";
 import { etat, miseEnPage, entete, ecranAttente, ecranErreur, inviterMembre } from "../commun.js";
 import { brancherCles, chargerCles, sectionCles, servicesAvecCle } from "./cles.js";
+import { CLASSES, LANGUES_ETRANGERES, languesEtudiees, debutParDefaut, anneeLangue, libelleAnnee } from "../langues.js";
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
 
@@ -59,6 +60,7 @@ function dessiner(garderDefilement = false) {
   const famille =
     '<section class="bloc-reglage"><h2>La famille</h2>' +
     '<p class="aide">Alertes email : chaque parent reçoit un email quand un enfant termine un contrôle (note et notions à revoir). Changez la classe d\'un enfant à la rentrée. S\'il redouble, ne changez rien : ses cours sont conservés.</p>' +
+    '<p class="aide">Langues de la dictée : le français est toujours proposé. Cochez les langues étudiées et la classe où leur étude a commencé ; la difficulté de la dictée suit l\'année d\'étude, qui avance toute seule quand vous changez la classe.</p>' +
     d.profils.filter((p) => p.actif).map((p) =>
       '<div class="ligne-reglage membre">' +
       '<div class="texte"><b>' + echapper(p.prenom) + "</b>" +
@@ -90,6 +92,7 @@ function dessiner(garderDefilement = false) {
             : "") +
           "</div>"
         : "") +
+      languesMembre(p) +
       "</div>").join("") +
     formulaireMembre() +
     "</section>";
@@ -144,6 +147,25 @@ function dessiner(garderDefilement = false) {
     { garderDefilement });
   message = { texte: "", type: "info" };
   brancher();
+}
+
+// Langues de la dictee d'un membre : case a cocher et classe de debut pour chaque langue etrangere
+function languesMembre(p) {
+  const etudiees = languesEtudiees(p);
+  const rangNiveau = CLASSES.indexOf(p.niveau) < 0 ? CLASSES.length - 1 : CLASSES.indexOf(p.niveau);
+  return '<div class="commandes langues-membre"><span class="libelle-langues">Langues de la dictée :</span>' +
+    LANGUES_ETRANGERES.map((l) => {
+      const debut = etudiees[l.code];
+      return '<span class="langue-membre"><label class="puce-reglage' + (debut ? "" : " inactive") + '">' +
+        '<input type="checkbox" data-langue-membre="' + p.id + '" data-langue="' + l.code + '"' + (debut ? " checked" : "") + ">" +
+        "<span>" + l.libelle + "</span></label>" +
+        (debut
+          ? '<select class="saisie petit" data-langue-debut="' + p.id + '" data-langue="' + l.code + '" aria-label="' + l.libelle + " : classe de début pour " + echapper(p.prenom) + '">' +
+            CLASSES.slice(0, rangNiveau + 1).map((c) => '<option value="' + c + '"' + (c === debut ? " selected" : "") + ">depuis " +
+              (c === "adulte" ? "l'âge adulte" : /^C/.test(c) ? "le " + c : "la " + c) + "</option>").join("") + "</select>" +
+            (p.niveau === "adulte" ? "" : '<small class="annee-langue">' + libelleAnnee(anneeLangue(p, l.code)) + "</small>")
+          : "") + "</span>";
+    }).join("") + "</div>";
 }
 
 // Suppression d'un membre sans compte ; la base refuse s'il a deja des travaux
@@ -284,6 +306,31 @@ function brancher() {
     majMembre(c.dataset.alertes, { alertes_email: c.checked }, (p) => "Alertes email " + (c.checked ? "activées" : "désactivées") + " pour " + p.prenom + ".")));
   tous("[data-culture]", (c) => c.addEventListener("change", () =>
     majMembre(c.dataset.culture, { culture_generale: c.checked }, (p) => "Culture générale " + (c.checked ? "activée" : "désactivée") + " pour " + p.prenom + ".")));
+
+  // Langues de la dictee (script SQL « dictée 1 ») : { langue: classe de debut }
+  const majLangues = async (id, modifier) => {
+    const p = donnees.profils.find((x) => x.id === id);
+    const langues = { ...languesEtudiees(p) };
+    modifier(langues, p);
+    const { error } = await etat.supabase.from("profils").update({ langues }).eq("id", id);
+    if (error) {
+      informer(/langues/i.test(error.message)
+        ? "Le réglage des langues n'est pas encore installé : exécutez le script SQL « dictée 1 » dans Supabase."
+        : "Modification impossible : " + error.message, "erreur");
+    } else {
+      p.langues = langues;
+      if (id === etat.profil.id) etat.profil.langues = langues;
+      informer("Langues de la dictée de " + p.prenom + " enregistrées.");
+    }
+    dessiner(true);
+  };
+  tous("[data-langue-membre]", (c) => c.addEventListener("change", () =>
+    majLangues(c.dataset.langueMembre, (langues, p) => {
+      if (c.checked) langues[c.dataset.langue] = debutParDefaut(c.dataset.langue, p.niveau);
+      else delete langues[c.dataset.langue];
+    })));
+  tous("[data-langue-debut]", (sel) => sel.addEventListener("change", () =>
+    majLangues(sel.dataset.langueDebut, (langues) => { langues[sel.dataset.langue] = sel.value; })));
 
   tous("[data-ia]", (c) => c.addEventListener("change", async () => {
     const x = donnees.ia.find((i) => i.id === c.dataset.ia);

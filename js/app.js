@@ -114,6 +114,8 @@ async function afficher() {
         return (await import("./ecrans/lecon.js")).ecranFiche(parametre);
       case "controle":
         return (await import("./ecrans/controle.js")).ecranControle(parametre);
+      case "dictee":
+        return (await import("./ecrans/dictee.js")).ecranDictee();
       case "parcours":
         return (await import("./ecrans/parcours.js")).ecranParcours();
       case "documents":
@@ -234,12 +236,13 @@ async function ecranAccueil() {
     '<h1 class="titre-main grand">Bonjour ' + echapper(p.prenom) + " !</h1>" +
     '<p class="sous-titre">' + echapper(niveau) + " · Que souhaitez-vous faire aujourd'hui ?</p>" +
     "</section>" +
-    '<section class="actions">' +
+    '<section class="actions' + (p.controles_actifs ? " quatre" : "") + '">' +
     '<a class="action lecon" href="#/apprendre/lecon">' + icone("lecon", 28) + "Une leçon</a>" +
     '<a class="action fiche" href="#/apprendre/fiche">' + icone("fiche", 28) + "Une fiche</a>" +
     (p.controles_actifs
       ? '<a class="action controle" href="#/apprendre/controle">' + icone("controle", 28) + "Un contrôle</a>"
       : "") +
+    '<a class="action dictee" href="#/dictee">' + icone("dictee", 28) + "Une dictée</a>" +
     "</section>" +
     '<div id="zoneAccueil" class="accueil-suite"></div>' +
     '<div class="barre-actions ne-pas-imprimer">' +
@@ -310,7 +313,7 @@ async function ecranAccueil() {
     }
     if (!d.elements.length) {
       html += '<section class="carte pointillee"><b>Bienvenue !</b><br>' +
-        "Choisissez ci-dessus une leçon, une fiche ou un contrôle. Vos travaux apparaîtront ensuite ici.</section>";
+        "Choisissez ci-dessus une leçon, une fiche, " + (etat.profil.controles_actifs ? "un contrôle " : "") + "ou une dictée. Vos travaux apparaîtront ensuite ici.</section>";
     }
     zone.innerHTML = html;
     parcours.brancherReviser();
