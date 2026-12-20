@@ -2,7 +2,7 @@
 // Le Gai Savoir - ecran "Controle" : copie, correction, corrige
 // =====================================================================
 
-import { echapper } from "../outils.js";
+import { echapper, nombre } from "../outils.js";
 import {
   etat, miseEnPage, entete, figure, libelleMatiere, libelleNiveau, dateCourte,
   appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume, mentionRelecture,
@@ -13,7 +13,6 @@ import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, ht
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
 const corrigesRecus = {};
 
-const nombre = (x) => String(Math.round(Number(x) * 100) / 100).replace(".", ",");
 
 function cleBrouillon(id) { return "gai-savoir-brouillon-" + id; }
 function lireBrouillon(id) {
@@ -316,7 +315,7 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
     corrections.map((q) => {
       const ok = classeNote(q.points_obtenus, q.points);
       return '<section class="question-controle corrigee ' + ok + '">' +
-        '<div class="entete-question"><span class="numero">' + q.ordre + ".</span>" +
+        '<div class="entete-question' + (q.type === "dictee" ? " sans-numero" : "") + '">' + (q.type === "dictee" ? "" : '<span class="numero">' + q.ordre + ".</span>") +
         '<span class="points obtenus">' + nombre(q.points_obtenus) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         figure(q.illustration) +
@@ -362,7 +361,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
     questions.map((q) => {
       const r = parQuestion[q.id] ?? {};
       return '<section class="question-controle corrigee ' + classeNote(Number(r.points_obtenus ?? 0), Number(q.points)) + '">' +
-        '<div class="entete-question"><span class="numero">' + q.ordre + ".</span>" +
+        '<div class="entete-question' + (q.type === "dictee" ? " sans-numero" : "") + '">' + (q.type === "dictee" ? "" : '<span class="numero">' + q.ordre + ".</span>") +
         '<span class="points obtenus">' + nombre(r.points_obtenus ?? 0) + " / " + nombre(q.points) + "</span></div>" +
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         '<div class="votre-reponse"><b>' + motReponse() + " :</b> " +

@@ -439,6 +439,8 @@ button, input, select, textarea { font: inherit; }
 #formCopie { display: flex; flex-direction: column; gap: 16px; }
 .question-controle { background: #FFFFFF; border: 1.5px solid var(--bordure); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; break-inside: avoid; }
 .entete-question { display: flex; align-items: center; justify-content: space-between; }
+.entete-question { gap: 14px; }
+.entete-question.sans-numero { justify-content: flex-end; }
 .entete-question .numero { font-family: var(--titre); font-size: 30px; color: var(--encre); line-height: 1; }
 .entete-question .points { font-weight: 800; font-size: 14px; color: var(--rouge-fonce); border: 2px solid var(--rouge-fonce); border-radius: 999px; padding: 2px 10px; }
 .enonce { margin: 0; font-weight: 700; font-size: 17px; }

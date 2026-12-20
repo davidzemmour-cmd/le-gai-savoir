@@ -3,7 +3,7 @@
 // et donnees de l'accueil
 // =====================================================================
 
-import { echapper, icone } from "../outils.js";
+import { echapper, icone, nombre } from "../outils.js";
 import { etat, miseEnPage, chargerMatieres, ecranAttente, ecranErreur } from "../commun.js";
 
 export const SEUIL_A_REVOIR = 60; // en %, en dessous une notion est "a revoir"
@@ -21,7 +21,6 @@ const typeAffiche = (e) => (e.dictee ? "dictee" : e.type);
 // Filtres gardes pendant la session
 const filtres = { type: "tout", matiere: "" };
 
-const nombre = (x) => String(Math.round(Number(x) * 10) / 10).replace(".", ",");
 
 function dateRelative(iso) {
   const d = new Date(iso);

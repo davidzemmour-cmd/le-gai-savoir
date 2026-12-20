@@ -13,6 +13,7 @@
 - Barème : 20 moins 1 point par faute (dictée complète, plus de 4 phrases) ou 2 points par faute (courte, 4 phrases ou moins) ; plancher 0. Réponse enregistrée : `{ "texte": "..." }` ; les anciennes copies (une réponse par phrase) restent lisibles. Copie papier A4 (lignes selon la longueur) et corrigé parents (texte à phrases numérotées).
 - Historique (1.10.0) : une dictée porte l'étiquette « Dictée » (historique, notes, tableau de bord parent) et l'historique a un filtre « Dictées ».
 - Cartes (1.10.0) : les mots ratés d'une dictée deviennent des cartes de révision (10 au maximum, les plus fautifs d'abord), créées une seule fois par `cartes_depuis_dictee` (script SQL « dictée 3 », colonne `cartes_revision.audio`), avec boutons 🔊 et 🐢. La dictée ne passe plus par `cartes_depuis_controle`.
+- Affichage des nombres (1.10.0) : une seule fonction `nombre` (`js/outils.js`), virgule, 2 décimales au plus, utilisée partout (copie, bilans, historique, parents). Dans une dictée, le numéro de question « 1. » n'est plus affiché : il collait visuellement à la note (« 1. » + « 16 / 20 » se lisait « 1.16 / 20 »).
 - Alerte e-mail (1.10.0, `corriger-controle`) : texte « dictée », note sur 20 et mots ratés ; réglage « Alertes email » respecté ; jamais bloquante ; pas d'alerte pour un adulte dont les contrôles sont désactivés.
 
 ## Historique

@@ -94,3 +94,16 @@ console.log("Tous les tests de la dictée passent.");
   assert.equal(cartesDeDictee(q, "Français").length, 10);
   console.log("cartes de dictee : ok");
 }
+
+// ---- Affichage des nombres (1.10.0) : meme format partout ----
+{
+  const { nombre } = await import("../js/outils.js");
+  assert.equal(nombre(16), "16");
+  assert.equal(nombre("16.00"), "16");   // la base renvoie des textes comme "16.00"
+  assert.equal(nombre(0), "0");
+  assert.equal(nombre("0.00"), "0");
+  assert.equal(nombre(16.25), "16,25");  // note au quart de point, jamais arrondie au dixième
+  assert.equal(nombre(15.5), "15,5");
+  assert.ok(!/^1[.,]/.test(nombre(16)));
+  console.log("nombres : ok");
+}
