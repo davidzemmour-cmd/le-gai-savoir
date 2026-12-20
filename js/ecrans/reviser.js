@@ -3,7 +3,7 @@
 // Boite 1 = demain, 2 = 3 jours, 3 = 1 semaine, 4 = 16 jours, 5 = 35 jours
 // =====================================================================
 
-import { echapper, NOTION_DICTEE, cartesDuJour } from "../outils.js";
+import { echapper, NOTION_DICTEE, cartesDuJour, htmlPreparationCartes } from "../outils.js";
 import { lire, textePourLecture, oralDisponible, langueDictee } from "../oral.js";
 import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur } from "../commun.js";
 
@@ -68,7 +68,22 @@ export async function ecranReviser() {
     });
     return;
   }
-  miseEnPage("accueil", entete("Réviser") + '<div class="attente">Préparation de vos cartes…</div>');
+  // Attente avec compteur de secondes, etape en cours et duree maximale (1.11.0)
+  const debut = Date.now();
+  const etapes = [];
+  if (p.culture_generale) etapes.push({ texte: "Création des cartes de culture générale du jour", statut: "en_cours" });
+  etapes.push({ texte: "Recherche de vos cartes à réviser", statut: p.culture_generale ? "a_venir" : "en_cours" });
+  const duree = p.culture_generale
+    ? "Quelques secondes en général ; jusqu'à deux minutes au plus lors de la première visite du jour."
+    : "Quelques secondes, dix au plus.";
+  miseEnPage("accueil", entete("Réviser") + '<div id="attenteCartes"></div>');
+  const dessiner = () => {
+    const zone = document.getElementById("attenteCartes");
+    if (!zone) return clearInterval(minuteur); // l'ecran a change
+    zone.innerHTML = htmlPreparationCartes((Date.now() - debut) / 1000, etapes, duree);
+  };
+  const minuteur = setInterval(dessiner, 1000);
+  dessiner();
 
   // Culture generale du jour (5 nouvelles cartes, une fois par jour)
   if (p.culture_generale) {
@@ -81,6 +96,9 @@ export async function ecranReviser() {
         if (!r?.en_cours) try { localStorage.setItem(cle, "1"); } catch (e) { /* rien */ }
       } catch (e) { /* pas bloquant */ }
     }
+    etapes[0].statut = "fait";
+    etapes[1].statut = "en_cours";
+    dessiner();
   }
 
   const quota = Math.max(1, Number(p.cartes_par_jour ?? 10));
@@ -91,6 +109,7 @@ export async function ecranReviser() {
     base().eq("notion", NOTION_DICTEE).order("date_creation").limit(50),
     base().or("notion.is.null,notion.neq." + NOTION_DICTEE).order("boite").order("prochaine").limit(quota),
   ]);
+  clearInterval(minuteur);
   const error = rDictee.error || rAutres.error;
   const data = error ? null : cartesDuJour(rDictee.data, rAutres.data, quota);
   if (error) {

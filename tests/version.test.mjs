@@ -20,4 +20,16 @@ assert.match(affichee, /^\d+\.\d+\.\d+$/);
 // 1.10.2 : la dictee ne passe plus par cartes_depuis_controle (seules les cartes de mots rates existent)
 const ctrl = lire("js/ecrans/controle.js");
 assert.match(ctrl, /if \(dicteeSeule\) return cartesDeLaDictee/);
+// 1.11.0 : l'attente de Reviser affiche compteur de secondes, etape en cours et duree maximale
+const { htmlPreparationCartes } = await import("../js/outils.js");
+const h = htmlPreparationCartes(7.4, [{ texte: "Etape A", statut: "fait" }, { texte: "Etape B", statut: "en_cours" }], "Jusqu'à deux minutes au plus.");
+assert.match(h, /Préparation de vos cartes…/);
+assert.match(h, /<div class="chrono">7 s<\/div>/);
+assert.match(h, /<li class="en_cours"><span class="puce"><\/span>Etape B<\/li>/);
+assert.match(h, /deux minutes au plus/);
+assert.match(h, /ne fermez pas cette page/);
+assert.match(htmlPreparationCartes(-3, [], "x"), />0 s</);
+const rev = lire("js/ecrans/reviser.js");
+assert.doesNotMatch(rev, /<div class="attente">Préparation de vos cartes/);
+assert.match(rev, /htmlPreparationCartes\(/);
 console.log("OK version", affichee);
