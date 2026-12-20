@@ -19,6 +19,7 @@
 
 ## Historique
 
+- 2026-12-20 - 1.10.2 : plus de carte « dictée entière » illisible dans Réviser : `cartes_depuis_controle` ignore les questions de type dictée (seuls les mots ratés deviennent des cartes) et la carte déjà créée est masquée (nécessite le script SQL « correctif 1.10.2 » dans Supabase, à passer avant la fusion).
 - 2026-12-20 - 1.10.1 : les cartes « Dictée » passent en premier dans Réviser, hors limite de cartes par jour, et sont comptées dans « Révisions du jour » (aucun changement dans Supabase).
 - 2026-12-20 - 1.10.0 : étiquette et filtre « Dictée », cartes de révision des mots ratés, e-mail d'alerte « dictée » (nécessite le script SQL dictée 3 et la nouvelle `corriger-controle` dans Supabase).
 - 2026-12-20 - 1.9.0 : nouveau lecteur de la dictée, champ unique, correction mot à mot sans IA et nouveau barème (nécessite la nouvelle version de `corriger-controle` dans Supabase).
