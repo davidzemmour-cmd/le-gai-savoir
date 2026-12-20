@@ -418,6 +418,41 @@ function dicteeRendue(q) {
     '<p class="aide bilan-dictee">' + bilan + "</p></div>";
 }
 
+// Cartes de revision d'une dictee : les mots rates, les plus fautifs d'abord, 10 au maximum.
+// Chaque carte : la phrase a trous (recto), le mot dans sa phrase (verso), et la phrase a reecouter (audio).
+export const MAX_CARTES_DICTEE = 10;
+export function cartesDeDictee(q, libelleMatiere) {
+  const d = lire(q.donnees) ?? {};
+  const sol = lire(q.bonne_reponse);
+  const rep = lire(q.reponse_donnee) ?? {};
+  const ecrit = texteDictee(rep, d).trim();
+  if (!ecrit || !sol?.phrases) return [];
+  const phrases = phrasesJustes(d, sol);
+  const r = corrigerDictee(phrases, ecrit, { stricte: /fran[cç]ais/i.test(String(libelleMatiere ?? "")) });
+  const ratés = new Map();
+  for (const e of r.elements) {
+    if (e.type === "trop") continue;
+    const poids = e.type === "oublie" ? 1 : e.valeur;
+    if (!(poids > 0)) continue;
+    const k = Math.min(e.phrase, phrases.length - 1);
+    const cle = k + "|" + e.attendu.toLowerCase();
+    const x = ratés.get(cle) ?? { mot: e.attendu, phrase: k, poids: 0 };
+    x.poids += poids;
+    ratés.set(cle, x);
+  }
+  const echap = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [...ratés.values()].sort((a, b) => b.poids - a.poids || a.phrase - b.phrase).slice(0, MAX_CARTES_DICTEE).map((x) => {
+    const juste = phrases[x.phrase];
+    const p = (d.phrases ?? [])[x.phrase] ?? {};
+    const trou = new RegExp("(?<![\\p{L}\\p{M}\\p{N}])" + echap(x.mot) + "(?![\\p{L}\\p{M}\\p{N}])", "u");
+    return {
+      recto: "Écoutez la phrase avec le bouton 🔊, puis écrivez de mémoire le mot manquant :\n" + juste.replace(trou, "_____"),
+      verso: x.mot + "\n" + juste,
+      audio: String(p.audio ?? juste),
+    };
+  });
+}
+
 export function htmlReponseEleve(q) {
   if (q.type === "dictee") return dicteeRendue(q);
   const brute = q.reponse_donnee;

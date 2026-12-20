@@ -8,7 +8,7 @@ import {
   appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume, mentionRelecture,
 } from "../commun.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
-import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, htmlReponseEleve, htmlCorrige, libelleType, definirOrthographe } from "../exercices.js";
+import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, htmlReponseEleve, htmlCorrige, libelleType, definirOrthographe, cartesDeDictee } from "../exercices.js";
 
 // Corriges recus pendant la session (la bonne reponse n'est pas lisible ensuite)
 const corrigesRecus = {};
@@ -274,13 +274,25 @@ function boutonsSuite(c) {
 }
 
 // Les questions ratees deviennent des cartes de revision (script 13), une seule fois
-function cartesDuControle(c) {
+function cartesDuControle(c, corrections) {
   if (c.profil_id !== etat.profil.id || etat.profil.revisions_actives === false) return;
+  if (dicteeSeule) return cartesDeLaDictee(c, corrections);
   etat.supabase.rpc("cartes_depuis_controle", { p_controle: c.id }).then(() => {}, () => {});
 }
 
-function brancherSuitesControle(c) {
-  cartesDuControle(c);
+// Dictee : les mots rates (10 au maximum, les plus fautifs d'abord) deviennent des cartes, une seule fois (script dictée 3)
+async function cartesDeLaDictee(c, corrections) {
+  try {
+    const q = (corrections ?? []).find((x) => x.type === "dictee");
+    if (!q) return;
+    const cartes = cartesDeDictee(q, await libelleMatiere(c.matiere_id));
+    if (!cartes.length) return;
+    await etat.supabase.rpc("cartes_depuis_dictee", { p_controle: c.id, p_cartes: cartes });
+  } catch (e) { /* jamais bloquant */ }
+}
+
+function brancherSuitesControle(c, corrections) {
+  cartesDuControle(c, corrections);
   gererTravailPropose("controle", { ...c, statut: "termine" });
   document.querySelector('[data-action="proposer"]')?.addEventListener("click", () =>
     ouvrirProposer({ type: "controle", matiereId: c.matiere_id, theme: c.theme, source: { type: "controle", id: c.id, niveau: c.niveau } }));
@@ -326,7 +338,7 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
     '<button class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Imprimer la copie corrigée</button>" +
     boutonMessage() +
     (dicteeSeule ? "" : '<a class="bouton" href="#/apprendre/controle">Nouveau contrôle</a>') + "</div>");
-  brancherSuitesControle(c);
+  brancherSuitesControle(c, corrections);
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
 }

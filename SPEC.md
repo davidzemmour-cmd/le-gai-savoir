@@ -11,10 +11,13 @@
 - Lecteur (1.9.0) : un seul champ de saisie pour toute la dictée, un seul jeu de boutons (phrase suivante normale ou lente, relire la phrase courante normale ou lente, « Tout réécouter » une fois la dictée terminée). Lecture toujours phrase par phrase ; la ponctuation est dite à voix haute dans la langue de la dictée (`js/oral.js`) ; lecture lente (0,2) découpée en petits groupes de mots. Clavier : correcteur, majuscule automatique et suggestions coupés.
 - Correction sans IA, mot à mot (`js/dictee.js`, recopiée dans `corriger-controle`, qui fait foi) : alignement des mots (un oubli ne décale rien) ; mot oublié, en trop, faux (grammaire, accord, conjugaison, homophone) = 1 faute ; majuscule ou ponctuation oubliée ou fausse = ½ faute ; accent seul oublié = faute en français, ½ faute en langue étrangère ; ü ö ä ñ ß oubliés ou remplacés = mot faux ; retours à la ligne ignorés.
 - Barème : 20 moins 1 point par faute (dictée complète, plus de 4 phrases) ou 2 points par faute (courte, 4 phrases ou moins) ; plancher 0. Réponse enregistrée : `{ "texte": "..." }` ; les anciennes copies (une réponse par phrase) restent lisibles. Copie papier A4 (lignes selon la longueur) et corrigé parents (texte à phrases numérotées).
-- À venir : étiquette « Dictée » dans l'historique et cartes des mots ratés (1.10.0).
+- Historique (1.10.0) : une dictée porte l'étiquette « Dictée » (historique, notes, tableau de bord parent) et l'historique a un filtre « Dictées ».
+- Cartes (1.10.0) : les mots ratés d'une dictée deviennent des cartes de révision (10 au maximum, les plus fautifs d'abord), créées une seule fois par `cartes_depuis_dictee` (script SQL « dictée 3 », colonne `cartes_revision.audio`), avec boutons 🔊 et 🐢. La dictée ne passe plus par `cartes_depuis_controle`.
+- Alerte e-mail (1.10.0, `corriger-controle`) : texte « dictée », note sur 20 et mots ratés ; réglage « Alertes email » respecté ; jamais bloquante ; pas d'alerte pour un adulte dont les contrôles sont désactivés.
 
 ## Historique
 
+- 2026-12-20 - 1.10.0 : étiquette et filtre « Dictée », cartes de révision des mots ratés, e-mail d'alerte « dictée » (nécessite le script SQL dictée 3 et la nouvelle `corriger-controle` dans Supabase).
 - 2026-12-20 - 1.9.0 : nouveau lecteur de la dictée, champ unique, correction mot à mot sans IA et nouveau barème (nécessite la nouvelle version de `corriger-controle` dans Supabase).
 - 2026-12-20 - 1.8.0 : bouton « Une dictée » sur l'accueil (langue et format seulement), langues de la dictée dans les Réglages des parents, retrait de « Dictée » dans « Nouvelle demande ».
 - 2026-12-19 - 1.7.1 : le bandeau « Nouvelle version disponible » ne reste plus affiche en permanence (le numero interne de l'application n'avait pas ete mis a jour en 1.7.0).

@@ -720,7 +720,7 @@ dialog.camera.eclair video { opacity: 0.3; }
 .etiquette-matiere, .etiquette-notion { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 10px; }
 .etiquette-matiere { background: var(--encre-claire); color: var(--encre); }
 .etiquette-notion { background: var(--ocre-clair); color: var(--ocre-fonce); }
-.carte-revision .recto { font-size: 20px; font-weight: 800; margin: 0; line-height: 1.35; }
+.carte-revision .recto { font-size: 20px; font-weight: 800; margin: 0; line-height: 1.35; white-space: pre-wrap; }
 .choix-revision { display: flex; flex-direction: column; gap: 8px; }
 .choix-carte { min-height: 52px; text-align: left; padding: 8px 14px; border: 2px solid var(--bordure); background: #FFFFFF; border-radius: 12px; font: 700 16px var(--corps); color: var(--texte); cursor: pointer; }
 .choix-carte:hover:not(:disabled) { border-color: var(--encre); }
