@@ -32,6 +32,9 @@ const ICONE_IMPRIMER =
 
 // Prenom de l'eleve quand un parent consulte la copie d'un enfant (sinon vide)
 let autreEleve = "";
+// Dictee seule (bouton « Une dictée » de l'accueil, ou ancienne « Dictée » de Nouvelle demande)
+let dicteeSeule = false;
+const nomTravail = () => (dicteeSeule ? "Dictée" : "Contrôle");
 function motReponse() { return autreEleve ? "Réponse de " + echapper(autreEleve) : "Votre réponse"; }
 
 export async function ecranControle(id) {
@@ -48,6 +51,7 @@ export async function ecranControle(id) {
   if (eq) return ecranErreur("apprendre", "Questions introuvables", eq.message);
 
   autreEleve = "";
+  dicteeSeule = c.nature === "dictee" || ((questions ?? []).length === 1 && questions[0].type === "dictee");
   if (c.profil_id !== etat.profil.id) {
     const { data: el } = await sb.from("profils").select("prenom").eq("id", c.profil_id).maybeSingle();
     autreEleve = el ? el.prenom : "l'élève";
@@ -89,10 +93,10 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
   const brouillon = lectureSeule ? {} : lireBrouillon(c.id);
 
   const html =
-    entete("Contrôle", "#/apprendre") +
+    entete(nomTravail(), dicteeSeule ? (lectureSeule ? "#/parents" : "#/dictee") : "#/apprendre") +
     '<article class="document-imprimable controle">' +
     enTete +
-    '<div class="bandeau-note">Noté sur 20 · ' + questions.length + " questions</div>" +
+    '<div class="bandeau-note">' + (dicteeSeule ? "Dictée notée sur 20" : "Noté sur 20 · " + questions.length + " questions") + "</div>" +
 
     '<form id="formCopie" novalidate>' +
     questions.map((q) => {
@@ -259,7 +263,9 @@ function calculerBilan(corrections) {
 }
 
 function boutonsSuite(c) {
-  if (c.profil_id !== etat.profil.id || !etat.profil.controles_actifs) return "";
+  if (c.profil_id !== etat.profil.id) return "";
+  if (dicteeSeule) return '<div class="barre-actions ne-pas-imprimer suites"><a class="bouton plein" href="#/dictee">Une autre dictée</a></div>';
+  if (!etat.profil.controles_actifs) return "";
   return '<div class="barre-actions ne-pas-imprimer suites">' +
     '<button class="bouton rouge-plein" data-suite="nouveau">Un autre contrôle sur ce thème</button>' +
     (Number(c.note_sur_20) < 20 ? '<button class="bouton rouge" data-suite="erreurs">Un contrôle sur mes erreurs</button>' : "") +
@@ -289,7 +295,7 @@ const sansReponseAttendue = (t) => String(t).replace(/\s*Réponse attendue :[\s\
 function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
   const corrections = Array.isArray(r.corrections) ? r.corrections : [];
   miseEnPage("apprendre",
-    entete("Contrôle corrigé", retour) +
+    entete(nomTravail() + " corrigé" + (dicteeSeule ? "e" : ""), retour) +
     '<article class="document-imprimable controle copie-corrigee">' +
     enTete +
     '<div class="note-finale">' + nombre(r.note_sur_20) + "<span> / 20</span></div>" +
@@ -319,7 +325,7 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
     '<div class="barre-actions ne-pas-imprimer">' +
     '<button class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Imprimer la copie corrigée</button>" +
     boutonMessage() +
-    '<a class="bouton" href="#/apprendre/controle">Nouveau contrôle</a></div>');
+    (dicteeSeule ? "" : '<a class="bouton" href="#/apprendre/controle">Nouveau contrôle</a>') + "</div>");
   brancherSuitesControle(c);
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
@@ -337,7 +343,7 @@ async function afficherCopieCorrigeeEnregistree(c, enTete, questions) {
   for (const r of reponses ?? []) parQuestion[r.question_id] = r;
 
   miseEnPage("apprendre",
-    entete("Contrôle corrigé", autreEleve ? "#/parents" : "#/parcours") +
+    entete(nomTravail() + " corrigé" + (dicteeSeule ? "e" : ""), autreEleve ? "#/parents" : "#/parcours") +
     '<article class="document-imprimable controle copie-corrigee">' +
     enTete +
     '<div class="note-finale">' + nombre(c.note_sur_20) + "<span> / 20</span></div>" +
@@ -390,13 +396,13 @@ async function afficherCopiePapier(c, questions) {
   const html =
     '<div class="barre-actions ne-pas-imprimer">' +
     '<button class="bouton plein" id="btnImprimerPapier">' + ICONE_IMPRIMER + "Imprimer</button>" +
-    '<button class="bouton" id="btnRetourCopie">Retour au contrôle</button></div>' +
+    '<button class="bouton" id="btnRetourCopie">Retour ' + (dicteeSeule ? "à la dictée" : "au contrôle") + "</button></div>" +
     '<p class="aide ne-pas-imprimer">Aperçu de la copie papier. Dans la fenêtre d\'impression, choisissez le format A4 ; ' +
     "décochez « En-têtes et pieds de page » pour une page plus propre.</p>" +
     '<article class="copie-papier">' +
     '<header class="entete-papier"><div>' +
     '<div class="marque-papier">Le Gai Savoir</div>' +
-    '<h1 class="titre-papier">Contrôle de ' + echapper(matiere.toLowerCase()) + "</h1>" +
+    '<h1 class="titre-papier">' + nomTravail() + " de " + echapper(matiere.toLowerCase()) + "</h1>" +
     '<div class="sous-titre-papier">' + echapper(c.theme) + " · " + echapper(libelleNiveau(c.niveau)) + "</div></div>" +
     '<div class="cases-papier"><div class="case-appreciation"><span>Appréciation</span></div>' +
     '<div class="case-note"><span></span>/ 20</div></div></header>' +
@@ -467,13 +473,13 @@ async function afficherCorrigeParent(c) {
   const html =
     '<div class="barre-actions ne-pas-imprimer">' +
     '<button class="bouton plein" id="btnImprimerCorrige">' + ICONE_IMPRIMER + "Imprimer</button>" +
-    '<button class="bouton" id="btnRetourCorrige">Retour au contrôle</button></div>' +
+    '<button class="bouton" id="btnRetourCorrige">Retour ' + (dicteeSeule ? "à la dictée" : "au contrôle") + "</button></div>" +
     '<p class="aide ne-pas-imprimer">Corrigé réservé aux parents : ne le laissez pas à portée de l\'enfant avant qu\'il ait fait le contrôle.</p>' +
     '<article class="copie-papier corrige-parent">' +
     '<div class="tampon-parents">Réservé aux parents</div>' +
     '<header class="entete-papier"><div>' +
     '<div class="marque-papier">Le Gai Savoir · corrigé</div>' +
-    '<h1 class="titre-papier">Contrôle de ' + echapper(matiere.toLowerCase()) + "</h1>" +
+    '<h1 class="titre-papier">' + nomTravail() + " de " + echapper(matiere.toLowerCase()) + "</h1>" +
     '<div class="sous-titre-papier">' + echapper(c.theme) + " · " + echapper(libelleNiveau(c.niveau)) +
     (eleve ? " · pour " + echapper(eleve.prenom) : "") + "</div></div></header>" +
     (qcm.length

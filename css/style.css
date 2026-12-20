@@ -137,6 +137,10 @@ button, input, select, textarea { font: inherit; }
 .action.lecon { color: var(--encre); }
 .action.fiche { color: var(--ocre-fonce); }
 .action.controle { color: var(--rouge-fonce); }
+.action.dictee { color: var(--vert); }
+/* Quatre actions : deux par ligne sur telephone, une seule ligne sur grand ecran */
+.actions.quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .actions.quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Champs ---------- */
 
@@ -733,6 +737,10 @@ dialog.camera.eclair video { opacity: 0.3; }
 
 
 .revisions-membre { flex-basis: 100%; padding-top: 4px; }
+.langues-membre { flex-basis: 100%; gap: 8px; }
+.libelle-langues { font-weight: 700; font-size: 14px; }
+.langue-membre { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.annee-langue { color: var(--texte-doux); font-size: 13px; }
 .semaine-revision { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
 .jour-revision { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--texte-doux); }
 .pastille-jour { width: 36px; height: 36px; border-radius: 50%; border: 2px dashed var(--bordure); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; background: #FFFFFF; }
