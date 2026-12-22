@@ -7,7 +7,7 @@
 //    un jeton a usage unique, qui ouvre la session Supabase habituelle.
 // =====================================================================
 
-const ADRESSE_COMPTES = "https://comptes-radioapps.david-zemmour.workers.dev";
+const ADRESSE_COMPTES = "https://compte.radioapps.fr";
 const CLE_ETAT = "gaiSavoirEtatRadioApps";
 const VALIDITE_ETAT = 15 * 60 * 1000;
 

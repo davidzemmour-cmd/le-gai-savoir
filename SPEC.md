@@ -19,6 +19,7 @@
 
 ## Historique
 
+- 2026-12-22 - 1.11.1 : la connexion « Se connecter avec RadioApps » passe par la nouvelle adresse du service de comptes, https://compte.radioapps.fr (aucun changement dans Supabase ; aucun écran ajouté). Nouvelle règle dans CLAUDE.md : bouton « Mot de passe oublié » sur tout écran qui demande un mot de passe.
 - 2026-12-20 - 1.11.0 : « Préparation de vos cartes… » dans Réviser affiche le compteur de secondes, l'étape en cours et la durée maximale, comme la leçon, la fiche, le contrôle et la dictée (`htmlPreparationCartes`, `js/outils.js`) ; création des cartes inchangée (aucun changement dans Supabase).
 - 2026-12-20 - 1.10.2 : plus de carte « dictée entière » illisible dans Réviser : `cartes_depuis_controle` ignore les questions de type dictée (seuls les mots ratés deviennent des cartes) et la carte déjà créée est masquée (nécessite le script SQL « correctif 1.10.2 » dans Supabase, à passer avant la fusion).
 - 2026-12-20 - 1.10.1 : les cartes « Dictée » passent en premier dans Réviser, hors limite de cartes par jour, et sont comptées dans « Révisions du jour » (aucun changement dans Supabase).
