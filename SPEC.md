@@ -19,6 +19,7 @@
 
 ## Historique
 
+- 2026-12-24 - 1.11.2 et nouvelle adresse validées en ligne par le propriétaire (connexion, « Mot de passe oublié », signature sous le formulaire). Le fichier `CNAME` (créé par GitHub) porte le domaine : ne pas le supprimer.
 - 2026-12-24 - 1.11.2 : écran de connexion, la signature RadioApps revient sous le formulaire (elle s'affichait à droite). L'application est désormais à https://gaisavoir.radioapps.fr (correspondance avec Supabase et Comptes RadioApps mise à jour) ; à valider en ligne.
 - 2026-12-22 - 1.11.1 : la connexion « Se connecter avec RadioApps » passe par la nouvelle adresse du service de comptes, https://compte.radioapps.fr (aucun changement dans Supabase ; aucun écran ajouté). Nouvelle règle dans CLAUDE.md : bouton « Mot de passe oublié » sur tout écran qui demande un mot de passe.
 - 2026-12-20 - 1.11.0 : « Préparation de vos cartes… » dans Réviser affiche le compteur de secondes, l'étape en cours et la durée maximale, comme la leçon, la fiche, le contrôle et la dictée (`htmlPreparationCartes`, `js/outils.js`) ; création des cartes inchangée (aucun changement dans Supabase).
