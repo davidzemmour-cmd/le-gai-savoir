@@ -17,6 +17,8 @@ export const etat = {
   canalMessages: null,
   ecouteursMessages: new Set(), // ecrans a prevenir quand un message arrive
   brouillonLien: null, // travail joint au prochain message
+  surveillance: null, // connexion toujours valable ? (js/fermeture.js)
+  deconnexionVoulue: false, // « Se déconnecter » touché sur cet écran
 };
 
 export const racine = () => document.getElementById("app");
@@ -74,11 +76,18 @@ export function miseEnPage(routeActive, contenuHtml, options = {}) {
   if (options.garderDefilement) window.scrollTo(0, defilement); else window.scrollTo(0, 0);
 }
 
+// Contrôle ou dictée en cours (préparation, copie, correction) : l'élément est marqué, et
+// l'écran n'est pas fermé tant qu'il est affiché. Quitter l'écran met fin au travail.
+export const marquerTravail = (element) => { element.dataset.travail = location.hash; };
+export const finirTravail = (element) => { delete element.dataset.travail; };
+export const travailEnCours = () =>
+  [...document.querySelectorAll("[data-travail]")].some((e) => e.dataset.travail === location.hash);
+
 // Tous les boutons « Se déconnecter » de l'écran passent par ici
 export function brancherBoutonsDeconnexion() {
   brancherDeconnexion(async () => {
     const { oublierFermeture } = await import("./supabase.js");
-    return seDeconnecter(etat.supabase, { avantEffacement: oublierFermeture });
+    return seDeconnecter(etat.supabase, { avantEffacement: () => { oublierFermeture(); etat.deconnexionVoulue = true; } });
   });
 }
 
@@ -499,6 +508,7 @@ function dialogueSuite() {
 export async function lancerSuite(type, suite, libelle) {
   const d = dialogueSuite();
   if (!d.open) d.showModal();
+  if (type === "controle") marquerTravail(d);
   const debut = Date.now();
   const etapes = { redaction: "en_cours", relecture: "a_venir" };
   const dessiner = () => {
@@ -529,11 +539,13 @@ export async function lancerSuite(type, suite, libelle) {
       sessionStorage.setItem("gai-savoir-verifie-" + redige.id, verifie ? "1" : "0");
       sessionStorage.setItem("gai-savoir-raison-" + redige.id, raison);
     } catch (e) { /* rien */ }
+    finirTravail(d);
     d.close();
     location.hash = "#/" + redige.type + "/" + redige.id;
   } catch (e) {
     clearInterval(minuteur);
     libererEcran();
+    finirTravail(d);
     d.innerHTML = '<h2 class="titre-main moyen rouge">Préparation impossible</h2><p>' + echapper(e.message) + "</p>" +
       '<div class="barre-actions"><button class="bouton" data-fermer>Fermer</button></div>';
     d.querySelector("[data-fermer]").addEventListener("click", () => d.close());

@@ -27,10 +27,23 @@
 - Réponse 401 : un seul renouvellement de la connexion, puis un second appel. Si la connexion n'existe plus, même résultat que 200. Renouvellement impossible à cause du réseau : échec.
 - Toute autre réponse, délai dépassé ou absence de réseau : la personne reste connectée et voit « La déconnexion n'a pas abouti. Vérifiez votre connexion internet et réessayez. ».
 - Seule la connexion est effacée : réglages et brouillons restent sur l'appareil.
-- Pas encore fait (autre demande) : la fermeture automatique des écrans restés ouverts sur les autres appareils.
+- Les écrans restés ouverts sur les autres appareils se ferment en une minute environ (voir ci-dessous).
+
+## Fermeture des écrans restés ouverts (1.13.0)
+
+- But : après une déconnexion faite ailleurs, un écran déjà ouvert restait utilisable jusqu'à une heure (durée de l'accès). Il se ferme maintenant en une minute environ (`js/fermeture.js`).
+- Vérification auprès du serveur (`auth.getUser`) au retour sur l'application, au retour du réseau, puis chaque minute tant que l'écran est visible. Aucune vérification écran caché, sans connexion ou pendant « Se déconnecter » ; jamais deux à la fois ; 15 secondes au plus. Elle passe par un second client Supabase qui ne garde rien : `getUser` efface sinon la connexion de lui-même, même pendant un contrôle.
+- Le serveur confirme que la connexion n'existe plus : elle est effacée de cet appareil seulement, en local, puis l'écran de connexion affiche « Vous avez été déconnecté. Reconnectez-vous pour continuer. ». `deconnexion-generale` n'est jamais appelée dans ce cas.
+- Panne, absence de réseau, délai dépassé, trop de demandes ou réponse illisible : rien ne se ferme, nouvel essai à la vérification suivante. Un accès expiré est d'abord renouvelé ; « trop de demandes » pendant ce renouvellement ne déconnecte plus.
+- Reconnexion entre-temps (autre onglet) : la nouvelle connexion n'est pas touchée. Si une autre personne s'est connectée, l'écran de la première est quitté tout de suite.
+- Contrôle ou dictée en cours (préparation, copie ouverte, correction) et saisie d'une note papier : pas d'interruption. Un avis au-dessus de « Rendre ma copie » prévient la personne ; l'écran se ferme dès que la copie est corrigée et enregistrée (cartes de révision comprises), ou quand elle quitte la copie. Une copie laissée ouverte reste donc affichée.
+- Copie refusée par le serveur parce que la connexion n'existe plus : les réponses restent sur l'appareil (brouillon du contrôle), un message l'explique et propose « Se reconnecter ». Avec le même compte, la copie rouverte (accueil ou Parcours) retrouve ses réponses. Une autre personne ne les voit jamais : le brouillon n'est lu que pour l'élève à qui appartient la copie.
+- Tests : `tests/fermeture.test.mjs` (faux serveur).
 
 ## Historique
 
+- 2026-12-26 - 1.13.0 : les écrans restés ouverts après une déconnexion faite ailleurs se ferment en une minute environ, sans interrompre un contrôle ou une dictée (aucun changement dans Supabase) ; à valider.
+- 2026-12-26 - 1.12.0 (demande n° 25) validée en ligne par David.
 - 2026-12-25 - 1.12.0 : « Se déconnecter » ferme toutes les connexions de la personne, dans toutes ses applications RadioApps et sur tous ses appareils (fonction `deconnexion-generale`, déjà installée dans Supabase) ; à valider.
 - 2026-12-25 - 1.11.3 validée par David.
 - 2026-12-25 - 1.11.3 : une connexion fermée à distance ou expirée n'affiche plus « Profil introuvable » : la connexion est retirée de cet appareil seulement et l'écran de connexion dit « Vous avez été déconnecté. Reconnectez-vous pour continuer. ». Sans réseau ou service indisponible, la connexion est gardée et un écran propose « Réessayer ». « Profil introuvable » ne reste que pour un compte sans profil (aucun changement dans Supabase) ; à valider en ligne.

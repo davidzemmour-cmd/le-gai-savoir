@@ -12,17 +12,34 @@ let fermee = false;
 export const connexionFermee = () => fermee;
 // Déconnexion demandée par la personne : pas de message « Vous avez été déconnecté »
 export const oublierFermeture = () => { fermee = false; };
+// Fermeture constatée par l'application (js/fermeture.js)
+export const noterFermeture = () => { fermee = true; };
 
 const CODES_FERMETURE = ["session_not_found", "session_expired", "user_not_found", "user_banned", "bad_jwt"];
 
-async function surveillerConnexion(adresse, options) {
+// Renouvellement de l'accès : une panne, « trop de demandes » ou une réponse illisible
+// ne disent rien de la connexion. On les présente à la bibliothèque comme une coupure
+// de réseau, sinon elle effacerait la connexion.
+const PAUSE = 50000; // après « trop de demandes », pas de nouvel essai avant la vérification suivante
+let pauseJusqua = 0;
+
+async function renouveler(adresse, options) {
+  if (Date.now() < pauseJusqua) throw new TypeError("Renouvellement en pause");
   const reponse = await fetch(adresse, options);
+  if (reponse.status === 429) pauseJusqua = Date.now() + PAUSE;
+  const panne = reponse.status === 429 || reponse.status === 408 || reponse.status >= 500;
+  const corps = panne ? null : await reponse.clone().json().catch(() => null);
+  if (!corps) throw new TypeError("Service indisponible");
+  return reponse;
+}
+
+async function surveillerConnexion(adresse, options) {
   const url = String(adresse);
+  const reponse = await (url.includes("/auth/v1/token?grant_type=refresh_token") ? renouveler : fetch)(adresse, options);
   if (reponse.ok) {
     if (/\/auth\/v1\/(token|verify)/.test(url)) fermee = false; // nouvelle connexion ou renouvellement reussi
   } else if (url.includes("/auth/v1/token?grant_type=refresh_token")) {
-    // 429 (trop de demandes) et 500 et plus : service indisponible, pas une fermeture
-    if (reponse.status < 500 && reponse.status !== 429) fermee = true;
+    fermee = true; // les pannes sont écartées par renouveler()
   } else if (url.endsWith("/auth/v1/user") && (options?.method ?? "GET") === "GET") {
     try {
       const corps = await reponse.clone().json();
@@ -32,10 +49,29 @@ async function surveillerConnexion(adresse, options) {
   return reponse;
 }
 
+// Emplacement de la connexion sur l'appareil : le nom habituel de la bibliothèque
+// (le changer déconnecterait tout le monde)
+const CLE_CONNEXION = "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+export function lireConnexion() {
+  try { return JSON.parse(localStorage.getItem(CLE_CONNEXION)); } catch { return null; }
+}
+export function retirerConnexion() {
+  try { localStorage.removeItem(CLE_CONNEXION); } catch { /* rien de gardé */ }
+}
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_CLE_PUBLIQUE, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  auth: { storageKey: CLE_CONNEXION, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   global: { fetch: surveillerConnexion },
 });
+
+// auth.getUser efface de lui-même la connexion gardée quand elle n'existe plus, ce qui
+// couperait un contrôle en cours. La vérification passe donc par un second client, qui ne
+// garde rien : il interroge le serveur et rend sa réponse, sans autre effet.
+const verificateur = createClient(SUPABASE_URL, SUPABASE_CLE_PUBLIQUE, {
+  auth: { storageKey: "gai-savoir-verification", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { fetch: (adresse, options) => fetch(adresse, { ...options, cache: "no-store", signal: AbortSignal.timeout(10000) }) },
+});
+export const demanderServeur = (jeton) => verificateur.auth.getUser(jeton);
 
 // Profil de la personne connectee (prenom, niveau, role...)
 // Renvoie null seulement si le compte n'a reellement pas de profil ;
