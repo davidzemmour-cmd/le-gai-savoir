@@ -17,8 +17,22 @@
 - Affichage des nombres (1.10.0) : une seule fonction `nombre` (`js/outils.js`), virgule, 2 décimales au plus, utilisée partout (copie, bilans, historique, parents). Dans une dictée, le numéro de question « 1. » n'est plus affiché : il collait visuellement à la note (« 1. » + « 16 / 20 » se lisait « 1.16 / 20 »).
 - Alerte e-mail (1.10.0, `corriger-controle`) : texte « dictée », note sur 20 et mots ratés ; réglage « Alertes email » respecté ; jamais bloquante ; pas d'alerte pour un adulte dont les contrôles sont désactivés.
 
+## Déconnexion (1.12.0)
+
+- « Se déconnecter » déconnecte la personne de toutes ses applications RadioApps (RadioApps, Transcripteur, Le Gai Savoir), sur tous ses appareils. Sous le bouton : « Vous serez déconnecté de toutes vos applications RadioApps, sur tous vos appareils. »
+- Trois endroits, même comportement (`js/deconnexion.js`) : bas de l'accueil, menu de gauche (ordinateur) et écran « Profil introuvable ». La connexion par e-mail et mot de passe utilise les mêmes boutons.
+- Fonction Supabase `deconnexion-generale` (installée dans Supabase, hors de ce dépôt) : appelée en POST avec la connexion en cours de la personne, sans e-mail ni autre information ; elle ferme toutes ses connexions.
+- Pendant l'appel (20 secondes au plus au total), le bouton est désactivé et affiche « Déconnexion en cours… » ; un seul appel à la fois.
+- Réponse 200 : la connexion de cet appareil seulement est effacée en local, puis l'écran de connexion s'affiche.
+- Réponse 401 : un seul renouvellement de la connexion, puis un second appel. Si la connexion n'existe plus, même résultat que 200. Renouvellement impossible à cause du réseau : échec.
+- Toute autre réponse, délai dépassé ou absence de réseau : la personne reste connectée et voit « La déconnexion n'a pas abouti. Vérifiez votre connexion internet et réessayez. ».
+- Seule la connexion est effacée : réglages et brouillons restent sur l'appareil.
+- Pas encore fait (autre demande) : la fermeture automatique des écrans restés ouverts sur les autres appareils.
+
 ## Historique
 
+- 2026-12-25 - 1.12.0 : « Se déconnecter » ferme toutes les connexions de la personne, dans toutes ses applications RadioApps et sur tous ses appareils (fonction `deconnexion-generale`, déjà installée dans Supabase) ; à valider.
+- 2026-12-25 - 1.11.3 validée par David.
 - 2026-12-25 - 1.11.3 : une connexion fermée à distance ou expirée n'affiche plus « Profil introuvable » : la connexion est retirée de cet appareil seulement et l'écran de connexion dit « Vous avez été déconnecté. Reconnectez-vous pour continuer. ». Sans réseau ou service indisponible, la connexion est gardée et un écran propose « Réessayer ». « Profil introuvable » ne reste que pour un compte sans profil (aucun changement dans Supabase) ; à valider en ligne.
 - 2026-12-24 - 1.11.2 et nouvelle adresse validées en ligne par le propriétaire (connexion, « Mot de passe oublié », signature sous le formulaire). Le fichier `CNAME` (créé par GitHub) porte le domaine : ne pas le supprimer.
 - 2026-12-24 - 1.11.2 : écran de connexion, la signature RadioApps revient sous le formulaire (elle s'affichait à droite). L'application est désormais à https://gaisavoir.radioapps.fr (correspondance avec Supabase et Comptes RadioApps mise à jour) ; à valider en ligne.
