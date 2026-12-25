@@ -6,6 +6,7 @@ import { echapper, nombre } from "../outils.js";
 import {
   etat, miseEnPage, entete, figure, libelleMatiere, libelleNiveau, dateCourte,
   appelerFonction, ecranAttente, ecranErreur, boutonMessage, brancherBoutonMessage, lancerSuite, garderEcranAllume, mentionRelecture,
+  marquerTravail, finirTravail,
 } from "../commun.js";
 import { ouvrirProposer, gererTravailPropose } from "./proposer.js";
 import { estStructure, htmlSaisie, lireSaisie, brancherExercices, htmlPapier, htmlReponseEleve, htmlCorrige, libelleType, definirOrthographe, cartesDeDictee } from "../exercices.js";
@@ -18,8 +19,9 @@ function cleBrouillon(id) { return "gai-savoir-brouillon-" + id; }
 function lireBrouillon(id) {
   try { return JSON.parse(localStorage.getItem(cleBrouillon(id)) || "{}"); } catch (e) { return {}; }
 }
+// Renvoie true si les reponses sont bien gardees sur l'appareil
 function ecrireBrouillon(id, valeurs) {
-  try { localStorage.setItem(cleBrouillon(id), JSON.stringify(valeurs)); } catch (e) { /* rien */ }
+  try { localStorage.setItem(cleBrouillon(id), JSON.stringify(valeurs)); return true; } catch (e) { return false; }
 }
 function effacerBrouillon(id) {
   try { localStorage.removeItem(cleBrouillon(id)); } catch (e) { /* rien */ }
@@ -117,6 +119,7 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
         '<p class="enonce">' + echapper(q.enonce) + "</p>" +
         figure(q.illustration) + zone + "</section>";
     }).join("") +
+    '<div class="message info ne-pas-imprimer" id="avisDeconnexion" role="status" hidden></div>' +
     '<div class="message erreur" id="msgCopie" hidden></div>' +
     '<div class="barre-actions ne-pas-imprimer">' +
     (lectureSeule
@@ -142,6 +145,10 @@ function afficherCopie(c, enTete, questions, lectureSeule = false) {
     document.querySelectorAll("#formCopie input, #formCopie textarea, #formCopie select").forEach((el) => { el.disabled = true; });
     return;
   }
+
+  // Copie en cours : l'ecran n'est pas ferme, meme si la connexion a ete supprimee ailleurs
+  marquerTravail(document.getElementById("formCopie"));
+  if (etat.surveillance?.enAttente()) etat.annoncerDeconnexion?.(true);
 
   // Brouillon : les reponses sont gardees si l'on quitte la page
   const sauver = () => ecrireBrouillon(c.id, lireReponses(questions));
@@ -173,6 +180,9 @@ async function rendre(c, enTete, questions) {
     ? "Une question est sans réponse. Rendre quand même votre copie ?"
     : vides + " questions sont sans réponse. Rendre quand même votre copie ?")) return;
 
+  const gardees = ecrireBrouillon(c.id, valeurs);
+  const eleve = etat.profil;
+  document.getElementById("msgCopie").hidden = true;
   const form = document.getElementById("formCopie");
   const sec = document.getElementById("secCorrection");
   form.closest("article").hidden = true;
@@ -197,7 +207,14 @@ async function rendre(c, enTete, questions) {
     libererEcran();
     effacerBrouillon(c.id);
     corrigesRecus[c.id] = resultat;
-    afficherCorrection({ ...c, statut: "termine", note_sur_20: resultat.note_sur_20 }, enTete, resultat);
+    if (etat.profil !== eleve) return; // ecran ferme, ou autre personne connectee entre-temps
+    const suites = afficherCorrection({ ...c, statut: "termine", note_sur_20: resultat.note_sur_20 }, enTete, resultat);
+    // Le travail est fini quand les cartes de revision sont enregistrees aussi (10 secondes au plus)
+    const copie = document.querySelector(".copie-corrigee");
+    marquerTravail(copie);
+    await Promise.race([suites, new Promise((ok) => setTimeout(ok, 10000))]);
+    finirTravail(copie);
+    etat.surveillance?.travailTermine();
   } catch (e) {
     clearInterval(minuteur);
     libererEcran();
@@ -206,15 +223,51 @@ async function rendre(c, enTete, questions) {
     const { data: etatCtrl } = await etat.supabase.from("controles").select("statut").eq("id", c.id).maybeSingle();
     if (etatCtrl && etatCtrl.statut === "termine") {
       effacerBrouillon(c.id);
-      return ecranControle(c.id);
+      if (etat.profil !== eleve) return;
+      await ecranControle(c.id);
+      etat.surveillance?.travailTermine();
+      return;
     }
+    const connexion = await etat.surveillance?.verifier();
+    if (!form.isConnected) return;
     sec.hidden = true;
     form.closest("article").hidden = false;
     const msg = document.getElementById("msgCopie");
+    if (connexion === "fermee") return proposerReconnexion(form, msg, gardees);
     msg.textContent = "La correction a échoué : " + e.message + " Vos réponses sont conservées, réessayez dans un instant.";
     msg.hidden = false;
     msg.scrollIntoView({ behavior: "smooth", block: "center" });
   }
+}
+
+// Copie refusee parce que la connexion a ete supprimee : les reponses restent sur l'appareil
+function proposerReconnexion(form, msg, gardees) {
+  document.getElementById("avisDeconnexion").hidden = true;
+  msg.textContent = "Votre copie n'a pas pu être rendue, car vous avez été déconnecté. " + (gardees
+    ? "Vos réponses sont gardées sur cet appareil. Reconnectez-vous avec le même compte, puis rouvrez cette copie depuis l'accueil ou «\u00a0Parcours\u00a0»."
+    : "Cet appareil n'a pas pu garder vos réponses : laissez cette page ouverte, reconnectez-vous avec le même compte dans un autre onglet, puis revenez ici rendre votre copie.");
+  if (gardees) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "bouton plein";
+    bouton.id = "btnSeReconnecter";
+    bouton.textContent = "Se reconnecter";
+    bouton.addEventListener("click", async () => {
+      bouton.disabled = true;
+      const resultat = await etat.surveillance.fermerMaintenant();
+      if (resultat === "fermee") return;
+      // Deja reconnecte (autre onglet) : la copie peut etre rendue
+      bouton.disabled = false;
+      if (resultat === "valide") msg.hidden = true;
+    });
+    const ligne = document.createElement("div");
+    ligne.className = "barre-actions";
+    ligne.style.marginTop = "10px";
+    ligne.appendChild(bouton);
+    msg.appendChild(ligne);
+  }
+  msg.hidden = false;
+  msg.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 // ---------------------------------------------------------------------
@@ -274,9 +327,9 @@ function boutonsSuite(c) {
 
 // Les questions ratees deviennent des cartes de revision (script 13), une seule fois
 function cartesDuControle(c, corrections) {
-  if (c.profil_id !== etat.profil.id || etat.profil.revisions_actives === false) return;
+  if (c.profil_id !== etat.profil.id || etat.profil.revisions_actives === false) return null;
   if (dicteeSeule) return cartesDeLaDictee(c, corrections);
-  etat.supabase.rpc("cartes_depuis_controle", { p_controle: c.id }).then(() => {}, () => {});
+  return etat.supabase.rpc("cartes_depuis_controle", { p_controle: c.id }).then(() => {}, () => {});
 }
 
 // Dictee : les mots rates (10 au maximum, les plus fautifs d'abord) deviennent des cartes, une seule fois (script dictée 3)
@@ -290,14 +343,18 @@ async function cartesDeLaDictee(c, corrections) {
   } catch (e) { /* jamais bloquant */ }
 }
 
+// Renvoie une promesse : cartes et travail propose enregistres
 function brancherSuitesControle(c, corrections) {
-  cartesDuControle(c, corrections);
-  gererTravailPropose("controle", { ...c, statut: "termine" });
+  const suites = Promise.allSettled([
+    cartesDuControle(c, corrections),
+    gererTravailPropose("controle", { ...c, statut: "termine" }),
+  ]);
   document.querySelector('[data-action="proposer"]')?.addEventListener("click", () =>
     ouvrirProposer({ type: "controle", matiereId: c.matiere_id, theme: c.theme, source: { type: "controle", id: c.id, niveau: c.niveau } }));
   document.querySelectorAll("[data-suite]").forEach((b) => b.addEventListener("click", () =>
     lancerSuite("controle", { de_type: "controle", de_id: c.id, mode: b.dataset.suite },
       b.dataset.suite === "erreurs" ? "Contrôle sur vos erreurs" : "Nouveau contrôle sur « " + c.theme + " »")));
+  return suites;
 }
 
 // Dictee : la remarque du serveur recopie tout le texte attendu, deja affiche phrase par phrase
@@ -337,9 +394,10 @@ function afficherCorrection(c, enTete, r, retour = "#/apprendre") {
     '<button class="bouton" data-action="imprimer">' + ICONE_IMPRIMER + "Imprimer la copie corrigée</button>" +
     boutonMessage() +
     (dicteeSeule ? "" : '<a class="bouton" href="#/apprendre/controle">Nouveau contrôle</a>') + "</div>");
-  brancherSuitesControle(c, corrections);
+  const suites = brancherSuitesControle(c, corrections);
   document.querySelector('[data-action="imprimer"]').addEventListener("click", () => window.print());
   brancherBoutonMessage({ type: "controle", id: c.id, titre: c.theme }, c.profil_id);
+  return suites;
 }
 
 // ---------------------------------------------------------------------
@@ -577,6 +635,7 @@ async function afficherSaisiePapier(c, enTete) {
 
   miseEnPage("apprendre", html);
   const form = document.getElementById("formNotePapier");
+  marquerTravail(form); // la saisie des points n'est pas interrompue non plus
   const msg = document.getElementById("msgNotePapier");
   document.querySelector(".entete-ecran .retour")?.addEventListener("click", (e) => { e.preventDefault(); ecranControle(c.id); });
 

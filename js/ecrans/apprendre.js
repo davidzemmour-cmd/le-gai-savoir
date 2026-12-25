@@ -5,7 +5,7 @@
 
 import { echapper } from "../outils.js";
 import { prendrePhotos } from "../camera.js";
-import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier, garderEcranAllume, boutonRenommer, renommerDocument, boutonVoir, voirDocument } from "../commun.js";
+import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, preparerFichier, garderEcranAllume, marquerTravail, finirTravail, boutonRenommer, renommerDocument, boutonVoir, voirDocument } from "../commun.js";
 
 const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2", "6e", "5e", "4e", "3e", "2nde", "1re", "Tle", "adulte"];
 const NB_MATIERES_VISIBLES = 6;
@@ -318,6 +318,7 @@ async function preparer(matieres) {
   const prog = document.getElementById("secProgression");
   form.hidden = true;
   prog.hidden = false;
+  if (type === "controle") marquerTravail(prog);
   window.scrollTo(0, 0);
 
   const etapes = [
@@ -382,6 +383,7 @@ async function preparer(matieres) {
     enCours = false;
     form.hidden = false;
     prog.hidden = true;
+    finirTravail(prog);
     montrerErreur("La préparation a échoué : " + e.message + " Réessayez dans un instant.");
   }
 }

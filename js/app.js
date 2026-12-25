@@ -5,8 +5,9 @@
 import { VERSION_AFFICHEE, surveillerVersion } from "./version.js";
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
 import { echapper, icone, LOGO_LIVRE, messageErreur, nombreDuJour } from "./outils.js";
-import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie, brancherBoutonsDeconnexion } from "./commun.js";
-import { htmlDeconnexion } from "./deconnexion.js";
+import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie, brancherBoutonsDeconnexion, travailEnCours } from "./commun.js";
+import { htmlDeconnexion, deconnexionEnCours } from "./deconnexion.js";
+import { creerSurveillance, programmer } from "./fermeture.js";
 import { lireRetourRadioApps, partirVersRadioApps, terminerConnexionRadioApps } from "./radioapps.js";
 
 // ---------------------------------------------------------------------
@@ -56,19 +57,70 @@ async function demarrer() {
     history.replaceState(null, "", location.pathname + "#/accueil");
   }
 
-  etat.supabase.auth.onAuthStateChange((evenement) => {
+  etat.surveillance = creerSurveillance({
+    supabase: etat.supabase,
+    demanderServeur: module.demanderServeur,
+    lireConnexion: module.lireConnexion,
+    retirerConnexion: module.retirerConnexion,
+    compteAffiche: () => etat.profil?.user_id ?? null,
+    travailEnCours,
+    deconnexionEnCours,
+    surFermeture: () => {
+      if (etat.profil) module.noterFermeture(); // message « Vous avez été déconnecté »
+      quitterEcran();
+    },
+    surAttente: annoncerDeconnexion,
+    surAutreCompte: quitterEcran,
+  });
+  etat.annoncerDeconnexion = annoncerDeconnexion;
+
+  etat.supabase.auth.onAuthStateChange((evenement, session) => {
     if (evenement === "PASSWORD_RECOVERY") {
       location.hash = "#/nouveau-mot-de-passe";
     } else if (evenement === "SIGNED_OUT") {
-      etat.profil = null;
-      etat.matieres = null;
-      arreterMessagerie();
-      afficher();
+      const voulue = etat.deconnexionVoulue;
+      etat.deconnexionVoulue = false;
+      etat.surveillance.connexionRetiree(voulue);
+      if (voulue) quitterEcran();
+    } else if (evenement === "SIGNED_IN" && etat.profil && session?.user) {
+      // Connexion faite dans un autre onglet : une autre personne, ou la meme qui revient
+      if (session.user.id !== etat.profil.user_id) quitterEcran();
+      else if (etat.surveillance.enAttente()) etat.surveillance.verifier();
     }
   });
 
   window.addEventListener("hashchange", afficher);
+  programmer(etat.surveillance.verifier);
   await afficher();
+}
+
+// Oublie la personne affichee et revient a l'accueil (ecran de connexion si personne
+// n'est connecte). Les reponses d'un controle restent dans son brouillon.
+function quitterEcran() {
+  etat.profil = null;
+  etat.matieres = null;
+  etat.preselection = null;
+  etat.brouillonLien = null;
+  arreterMessagerie();
+  document.querySelectorAll("dialog[open]").forEach((d) => {
+    const annuler = d.querySelector(".camera-bouton.annuler"); // coupe aussi l'appareil photo
+    if (annuler) annuler.click(); else d.close();
+  });
+  document.body.classList.remove("mode-papier");
+  racine().innerHTML = "";
+  history.replaceState(null, "", location.pathname + "#/accueil");
+  afficher();
+}
+
+// Copie en cours alors que la connexion a ete supprimee ailleurs
+function annoncerDeconnexion(visible) {
+  const avis = document.getElementById("avisDeconnexion");
+  if (!avis) return;
+  avis.textContent = visible
+    ? "Vous avez été déconnecté. Vos réponses sont gardées sur cet appareil : vous pouvez terminer. " +
+      "Cet écran se fermera quand votre copie sera rendue ; vous la retrouverez dans «\u00a0Parcours\u00a0» après vous être reconnecté."
+    : "";
+  avis.hidden = !visible;
 }
 
 // ---------------------------------------------------------------------
@@ -76,6 +128,8 @@ async function demarrer() {
 // ---------------------------------------------------------------------
 
 async function afficher() {
+  // Travail quitte ou termine alors que la connexion n'existe plus : on ferme avant d'afficher autre chose
+  if (etat.surveillance.enAttente() && !travailEnCours() && await etat.surveillance.verifier() === "fermee") return;
   const morceaux = (location.hash || "#/accueil").slice(2).split("/");
   const route = morceaux[0] || "accueil";
   const parametre = morceaux[1] || "";
@@ -106,6 +160,9 @@ async function afficher() {
       return ecranIndisponible();
     }
     if (!etat.profil) {
+      // Connexion retiree pendant la lecture : ce n'est pas un compte sans profil
+      const { data } = await etat.supabase.auth.getSession();
+      if (!data.session) return afficher();
       return ecranMessage("Profil introuvable",
         "Votre compte existe, mais il n'est rattaché à aucun profil de la famille. Demandez à un parent de vous ajouter.");
     }

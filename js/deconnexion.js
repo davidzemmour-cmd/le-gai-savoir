@@ -46,6 +46,7 @@ async function fermerPartout(supabase, appeler, signal) {
 }
 
 let enCours = null;
+export const deconnexionEnCours = () => !!enCours;
 
 // Un seul appel à la fois, 20 secondes au plus
 export function seDeconnecter(supabase, { appeler = (...a) => fetch(...a), delai = DELAI, avantEffacement } = {}) {

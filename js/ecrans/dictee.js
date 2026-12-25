@@ -5,7 +5,7 @@
 // =====================================================================
 
 import { echapper } from "../outils.js";
-import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, garderEcranAllume } from "../commun.js";
+import { etat, miseEnPage, entete, chargerMatieres, appelerFonction, ecranErreur, garderEcranAllume, marquerTravail, finirTravail } from "../commun.js";
 import { languesDuProfil, anneeLangue, libelleAnnee, CLASSES } from "../langues.js";
 
 // Choix gardes pendant la session (et apres un rechargement de la page)
@@ -96,6 +96,7 @@ async function preparer(matieres) {
   const prog = document.getElementById("secProgressionDictee");
   form.hidden = true;
   prog.hidden = false;
+  marquerTravail(prog);
   window.scrollTo(0, 0);
 
   const etapes = { redaction: "en_cours", relecture: "a_venir" };
@@ -156,6 +157,7 @@ async function preparer(matieres) {
     enCours = false;
     form.hidden = false;
     prog.hidden = true;
+    finirTravail(prog);
     montrerErreur("La préparation a échoué : " + e.message + " Réessayez dans un instant.");
   }
 }
