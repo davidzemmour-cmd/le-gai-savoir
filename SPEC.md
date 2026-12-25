@@ -19,6 +19,7 @@
 
 ## Historique
 
+- 2026-12-25 - 1.11.3 : une connexion fermée à distance ou expirée n'affiche plus « Profil introuvable » : la connexion est retirée de cet appareil seulement et l'écran de connexion dit « Vous avez été déconnecté. Reconnectez-vous pour continuer. ». Sans réseau ou service indisponible, la connexion est gardée et un écran propose « Réessayer ». « Profil introuvable » ne reste que pour un compte sans profil (aucun changement dans Supabase) ; à valider en ligne.
 - 2026-12-24 - 1.11.2 et nouvelle adresse validées en ligne par le propriétaire (connexion, « Mot de passe oublié », signature sous le formulaire). Le fichier `CNAME` (créé par GitHub) porte le domaine : ne pas le supprimer.
 - 2026-12-24 - 1.11.2 : écran de connexion, la signature RadioApps revient sous le formulaire (elle s'affichait à droite). L'application est désormais à https://gaisavoir.radioapps.fr (correspondance avec Supabase et Comptes RadioApps mise à jour) ; à valider en ligne.
 - 2026-12-22 - 1.11.1 : la connexion « Se connecter avec RadioApps » passe par la nouvelle adresse du service de comptes, https://compte.radioapps.fr (aucun changement dans Supabase ; aucun écran ajouté). Nouvelle règle dans CLAUDE.md : bouton « Mot de passe oublié » sur tout écran qui demande un mot de passe.
