@@ -12,6 +12,8 @@ import { lireRetourRadioApps, partirVersRadioApps, terminerConnexionRadioApps } 
 // Demarrage
 // ---------------------------------------------------------------------
 
+const DECONNECTE = "Vous avez été déconnecté. Reconnectez-vous pour continuer.";
+
 // Pied de page RadioApps (valide le 18/12/2026).
 const PIED_RADIOAPPS = '<p class="pied-radioapps ne-pas-imprimer"><strong>RadioApps</strong> — Des applications simples, pour la famille, les amis et les entreprises.<br>Une question ? Écrivez-nous : <a href="mailto:radioapps.contact@gmail.com">radioapps.contact@gmail.com</a></p>';
 
@@ -76,21 +78,31 @@ async function afficher() {
   const morceaux = (location.hash || "#/accueil").slice(2).split("/");
   const route = morceaux[0] || "accueil";
   const parametre = morceaux[1] || "";
-  const { data: { session } } = await etat.supabase.auth.getSession();
+  const { data: { session }, error: erreurSession } = await etat.supabase.auth.getSession();
+  const module = await import("./supabase.js");
 
   if (route === "nouveau-mot-de-passe") return ecranNouveauMotDePasse();
   if (!session) {
-    const info = etat.messageConnexion || "";
+    // Connexion toujours gardee sur l'appareil, mais impossible a renouveler
+    if (erreurSession && !module.connexionFermee()) return ecranIndisponible();
+    const info = etat.messageConnexion || (module.connexionFermee() ? DECONNECTE : "");
     etat.messageConnexion = "";
     return ecranConnexion(info);
   }
 
   if (!etat.profil) {
     try {
-      const module = await import("./supabase.js");
       etat.profil = await module.chargerMonProfil();
     } catch (e) {
-      return ecranMessage("Profil introuvable", messageErreur(e));
+      if (module.connexionFermee()) {
+        // Cet appareil seulement : les autres appareils restent connectes
+        await etat.supabase.auth.signOut({ scope: "local" });
+        return afficher();
+      }
+      // Connexion retiree entre-temps : retour a l'ecran de connexion
+      const { data, error } = await etat.supabase.auth.getSession();
+      if (!data.session && !error) return afficher();
+      return ecranIndisponible();
     }
     if (!etat.profil) {
       return ecranMessage("Profil introuvable",
@@ -335,6 +347,33 @@ function ecranMessage(titre, texte) {
     '<button class="bouton" id="btnSortir">Se déconnecter</button>' +
     "</div></main>";
   document.getElementById("btnSortir").addEventListener("click", () => etat.supabase.auth.signOut());
+}
+
+// ---------------------------------------------------------------------
+// Ecran : pas de reseau ou service indisponible (la connexion est gardee)
+// ---------------------------------------------------------------------
+
+function ecranIndisponible() {
+  racine().innerHTML =
+    '<main class="ecran-connexion papier"><div class="boite carte">' +
+    '<h1 class="titre-main moyen">Le Gai Savoir</h1>' +
+    "<p>Le Gai Savoir ne répond pas. Vérifiez votre connexion internet, puis réessayez.</p>" +
+    '<button class="bouton plein" id="btnReessayer" type="button">Réessayer</button>' +
+    "</div></main>";
+  const bouton = document.getElementById("btnReessayer");
+  bouton.addEventListener("click", async () => {
+    bouton.disabled = true;
+    bouton.textContent = "Nouvel essai…";
+    // La page n'est rechargee que si le service repond : la recharger sans
+    // reseau risquerait d'afficher une page vide
+    try {
+      const r = await fetch(SUPABASE_URL + "/auth/v1/health",
+        { headers: { apikey: SUPABASE_CLE_PUBLIQUE }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+      if (r.status < 500) return location.reload();
+    } catch { /* toujours pas de reponse */ }
+    bouton.disabled = false;
+    bouton.textContent = "Réessayer";
+  });
 }
 
 // ---------------------------------------------------------------------

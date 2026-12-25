@@ -5,8 +5,8 @@
 // VERSION_AFFICHEE suit le format majeur.mineur.correctif (regle du 13/12/2026).
 // =====================================================================
 
-export const VERSION = 92;
-export const VERSION_AFFICHEE = "1.11.2";
+export const VERSION = 93;
+export const VERSION_AFFICHEE = "1.11.3";
 
 async function versionEnLigne() {
   try {
