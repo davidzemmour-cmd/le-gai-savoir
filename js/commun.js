@@ -5,6 +5,7 @@
 import { echapper, icone, nettoyerLatex } from "./outils.js";
 import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/+esm";
 import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/+esm";
+import { brancherDeconnexion, htmlDeconnexion, seDeconnecter } from "./deconnexion.js";
 
 // Etat de la session (rempli par app.js)
 export const etat = {
@@ -59,7 +60,7 @@ export function miseEnPage(routeActive, contenuHtml, options = {}) {
     "<nav>" + liens.map((l) => lien(l, 22)).join("") + "</nav>" +
     '<div class="profil"><div class="pastille">' + initiale + "</div>" +
     "<div><b>" + echapper(p.prenom) + "</b><br>" +
-    '<button class="lien-bouton" data-action="deconnexion">Se déconnecter</button></div></div>' +
+    htmlDeconnexion("lien-bouton") + "</div></div>" +
     "</aside>" +
     '<main class="contenu papier"><div class="contenu-interieur">' +
     '<header class="entete-mobile"><span class="nom-app">Le Gai Savoir</span>' +
@@ -69,9 +70,16 @@ export function miseEnPage(routeActive, contenuHtml, options = {}) {
     '<nav class="onglets">' + liens.map((l) => lien(l, 24)).join("") + "</nav>" +
     "</div>";
 
-  racine().querySelectorAll('[data-action="deconnexion"]').forEach((b) =>
-    b.addEventListener("click", () => etat.supabase.auth.signOut()));
+  brancherBoutonsDeconnexion();
   if (options.garderDefilement) window.scrollTo(0, defilement); else window.scrollTo(0, 0);
+}
+
+// Tous les boutons « Se déconnecter » de l'écran passent par ici
+export function brancherBoutonsDeconnexion() {
+  brancherDeconnexion(async () => {
+    const { oublierFermeture } = await import("./supabase.js");
+    return seDeconnecter(etat.supabase, { avantEffacement: oublierFermeture });
+  });
 }
 
 // En-tete d'un ecran interieur : fleche de retour + titre manuscrit

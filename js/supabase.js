@@ -10,6 +10,8 @@ import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
 // parfois la connexion d'elle-meme, sans en donner la raison.
 let fermee = false;
 export const connexionFermee = () => fermee;
+// Déconnexion demandée par la personne : pas de message « Vous avez été déconnecté »
+export const oublierFermeture = () => { fermee = false; };
 
 const CODES_FERMETURE = ["session_not_found", "session_expired", "user_not_found", "user_banned", "bad_jwt"];
 

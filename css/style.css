@@ -113,6 +113,12 @@ button, input, select, textarea { font: inherit; }
   font-weight: 700;
 }
 
+/* « Se déconnecter » : bouton, avertissement dessous, message d'échec */
+.deconnexion { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; scroll-margin-bottom: 90px; }
+.deconnexion .avertissement-deconnexion { margin: 0; font-size: 13px; color: var(--texte-doux); max-width: 420px; }
+.deconnexion .message { max-width: 420px; }
+.deconnexion .lien-bouton:disabled { cursor: default; opacity: 0.6; text-decoration: none; }
+
 /* Les trois grandes actions de l'accueil */
 .actions {
   display: grid;
@@ -271,6 +277,7 @@ button, input, select, textarea { font: inherit; }
     position: sticky;
     top: 0;
     height: 100vh;
+    overflow-y: auto;
   }
   .menu-lateral .nom-app { font-family: var(--titre); font-size: 36px; font-weight: 700; color: var(--encre); padding-left: 8px; }
   .menu-lateral nav { display: flex; flex-direction: column; gap: 4px; }
@@ -287,7 +294,10 @@ button, input, select, textarea { font: inherit; }
   }
   .menu-lateral nav a:hover { background: #EEF2FF; }
   .menu-lateral nav a.actif { background: var(--encre-claire); color: var(--encre); font-weight: 800; }
-  .menu-lateral .profil { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; }
+  .menu-lateral .profil { margin-top: auto; display: flex; align-items: flex-start; gap: 10px; padding: 8px; }
+  .menu-lateral .pastille { flex-shrink: 0; }
+  .menu-lateral .deconnexion { gap: 2px; }
+  .menu-lateral .deconnexion .lien-bouton { text-align: left; }
   .contenu { padding: 36px 48px 48px 64px; }
   .titre-main.grand { font-size: 56px; }
   .actions { max-width: 620px; }

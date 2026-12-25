@@ -5,7 +5,8 @@
 import { VERSION_AFFICHEE, surveillerVersion } from "./version.js";
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
 import { echapper, icone, LOGO_LIVRE, messageErreur, nombreDuJour } from "./outils.js";
-import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie } from "./commun.js";
+import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie, brancherBoutonsDeconnexion } from "./commun.js";
+import { htmlDeconnexion } from "./deconnexion.js";
 import { lireRetourRadioApps, partirVersRadioApps, terminerConnexionRadioApps } from "./radioapps.js";
 
 // ---------------------------------------------------------------------
@@ -261,7 +262,8 @@ async function ecranAccueil() {
     '<a class="bouton" href="#/nouveau-mot-de-passe">Changer mon mot de passe</a>' +
     '<button class="bouton" id="btnRevisionsOnOff">' +
     (p.revisions_actives === false ? "Activer les révisions" : "Désactiver les révisions") + "</button>" +
-    '<button class="bouton rouge" data-action="deconnexion">' + icone("sortie", 20) + "Se déconnecter</button></div>" +
+    "</div>" +
+    '<div class="ne-pas-imprimer">' + htmlDeconnexion("bouton rouge", icone("sortie", 20) + "Se déconnecter") + "</div>" +
     PIED_RADIOAPPS +
     '<p class="numero-version ne-pas-imprimer">Version ' + VERSION_AFFICHEE + "</p>");
 
@@ -344,9 +346,9 @@ function ecranMessage(titre, texte) {
     '<h1 class="titre-main moyen">' + echapper(titre) + "</h1>" +
     "<p>" + echapper(texte) + "</p>" +
     '<a class="bouton" href="#/accueil">Revenir à l\'accueil</a>' +
-    '<button class="bouton" id="btnSortir">Se déconnecter</button>' +
+    htmlDeconnexion("bouton large") +
     "</div></main>";
-  document.getElementById("btnSortir").addEventListener("click", () => etat.supabase.auth.signOut());
+  brancherBoutonsDeconnexion();
 }
 
 // ---------------------------------------------------------------------
