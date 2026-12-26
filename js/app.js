@@ -4,7 +4,7 @@
 
 import { VERSION_AFFICHEE, surveillerVersion } from "./version.js";
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js";
-import { echapper, icone, LOGO_LIVRE, messageErreur, nombreDuJour } from "./outils.js";
+import { echapper, icone, LOGO_LIVRE, nombreDuJour } from "./outils.js";
 import { etat, racine, miseEnPage, demarrerMessagerie, arreterMessagerie, brancherBoutonsDeconnexion, travailEnCours } from "./commun.js";
 import { htmlDeconnexion, deconnexionEnCours } from "./deconnexion.js";
 import { creerSurveillance, programmer } from "./fermeture.js";
@@ -29,11 +29,6 @@ async function demarrer() {
     return;
   }
 
-  // Lien recu par email (invitation ou mot de passe oublie) : on le repere
-  // avant que Supabase ne lise puis efface l'adresse
-  const typeLien = new URLSearchParams(location.hash.replace(/^#/, "")).get("type");
-  const erreurLien = new URLSearchParams(location.hash.replace(/^#/, "")).get("error_description");
-
   // Retour de RadioApps (?code=...&etat=...) : retire de l'adresse tout de suite
   const retourRadioApps = lireRetourRadioApps();
 
@@ -44,17 +39,6 @@ async function demarrer() {
   if (retourRadioApps) {
     const probleme = await terminerConnexionRadioApps(etat.supabase, retourRadioApps);
     if (probleme) etat.messageConnexion = probleme;
-  }
-
-  if (typeLien === "invite" || typeLien === "recovery") {
-    etat.bienvenue = typeLien === "invite";
-    history.replaceState(null, "", location.pathname + "#/nouveau-mot-de-passe");
-  } else if (erreurLien) {
-    history.replaceState(null, "", location.pathname + "#/accueil");
-    etat.messageConnexion = "Ce lien n'est plus valable (" + erreurLien.replace(/\+/g, " ") +
-      "). Utilisez « Mot de passe oublié ? » pour en recevoir un nouveau.";
-  } else if (location.hash.includes("access_token")) {
-    history.replaceState(null, "", location.pathname + "#/accueil");
   }
 
   etat.surveillance = creerSurveillance({
@@ -75,9 +59,7 @@ async function demarrer() {
   etat.annoncerDeconnexion = annoncerDeconnexion;
 
   etat.supabase.auth.onAuthStateChange((evenement, session) => {
-    if (evenement === "PASSWORD_RECOVERY") {
-      location.hash = "#/nouveau-mot-de-passe";
-    } else if (evenement === "SIGNED_OUT") {
+    if (evenement === "SIGNED_OUT") {
       const voulue = etat.deconnexionVoulue;
       etat.deconnexionVoulue = false;
       etat.surveillance.connexionRetiree(voulue);
@@ -128,6 +110,11 @@ function annoncerDeconnexion(visible) {
 // ---------------------------------------------------------------------
 
 async function afficher() {
+  // Ancien lien recu par e-mail (invitation, mot de passe) ou ancien ecran de mot de passe :
+  // le lien n'ouvre plus de session, on le retire de l'adresse
+  if (location.hash && (!location.hash.startsWith("#/") || location.hash.startsWith("#/nouveau-mot-de-passe"))) {
+    history.replaceState(null, "", location.pathname + "#/accueil");
+  }
   // Travail quitte ou termine alors que la connexion n'existe plus : on ferme avant d'afficher autre chose
   if (etat.surveillance.enAttente() && !travailEnCours() && await etat.surveillance.verifier() === "fermee") return;
   const morceaux = (location.hash || "#/accueil").slice(2).split("/");
@@ -136,7 +123,6 @@ async function afficher() {
   const { data: { session }, error: erreurSession } = await etat.supabase.auth.getSession();
   const module = await import("./supabase.js");
 
-  if (route === "nouveau-mot-de-passe") return ecranNouveauMotDePasse();
   if (!session) {
     // Connexion toujours gardee sur l'appareil, mais impossible a renouveler
     if (erreurSession && !module.connexionFermee()) return ecranIndisponible();
@@ -209,89 +195,16 @@ async function afficher() {
 function ecranConnexion(info = "") {
   racine().innerHTML =
     '<main class="ecran-connexion papier">' +
-    '<form class="boite" id="formConnexion" novalidate>' +
+    '<div class="boite">' +
     "<div>" + LOGO_LIVRE +
     '<h1 class="titre-main grand">Le Gai Savoir</h1>' +
     '<p class="sous-titre">Leçons, fiches de révision et contrôles pour toute la famille.</p></div>' +
     (info ? '<div class="message info">' + echapper(info) + "</div>" : "") +
     '<button class="bouton plein large" id="btnRadioApps" type="button">Se connecter avec RadioApps</button>' +
-    '<p class="separateur-connexion">ou avec votre ancien mot de passe</p>' +
-    '<div class="message erreur" id="msgConnexion" hidden></div>' +
-    '<div class="champ"><label for="txtEmail">Adresse email</label>' +
-    '<input id="txtEmail" type="email" autocomplete="email" required></div>' +
-    '<div class="champ"><label for="txtMotDePasse">Mot de passe</label>' +
-    '<input id="txtMotDePasse" type="password" autocomplete="current-password" required></div>' +
-    '<button class="bouton large" id="btnConnexion" type="submit">Se connecter</button>' +
-    '<button class="lien-bouton" id="btnOubli" type="button">Mot de passe oublié ?</button>' +
-    "</form>" + PIED_RADIOAPPS + "</main>";
-
-  const msg = document.getElementById("msgConnexion");
-  const montrer = (texte) => { msg.textContent = texte; msg.hidden = !texte; };
+    '<p class="aide-connexion">La connexion se fait avec votre compte RadioApps.</p>' +
+    "</div>" + PIED_RADIOAPPS + "</main>";
 
   document.getElementById("btnRadioApps").addEventListener("click", partirVersRadioApps);
-
-  document.getElementById("formConnexion").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const email = document.getElementById("txtEmail").value.trim();
-    const motDePasse = document.getElementById("txtMotDePasse").value;
-    if (!email || !motDePasse) return montrer("Saisissez votre email et votre mot de passe.");
-    const bouton = document.getElementById("btnConnexion");
-    bouton.disabled = true;
-    bouton.textContent = "Connexion…";
-    const { error } = await etat.supabase.auth.signInWithPassword({ email, password: motDePasse });
-    if (error) {
-      bouton.disabled = false;
-      bouton.textContent = "Se connecter";
-      return montrer(messageErreur(error));
-    }
-    location.hash = "#/accueil";
-    afficher();
-  });
-
-  document.getElementById("btnOubli").addEventListener("click", async () => {
-    const email = document.getElementById("txtEmail").value.trim();
-    if (!email) return montrer("Saisissez d'abord votre adresse email, puis cliquez de nouveau sur « Mot de passe oublié ? ».");
-    const adresseRetour = location.origin + location.pathname;
-    const { error } = await etat.supabase.auth.resetPasswordForEmail(email, { redirectTo: adresseRetour });
-    if (error) return montrer(messageErreur(error));
-    ecranConnexion("Un email vient de vous être envoyé. Cliquez sur le lien qu'il contient pour choisir un nouveau mot de passe.");
-  });
-}
-
-// ---------------------------------------------------------------------
-// Ecran : nouveau mot de passe (apres le lien recu par email)
-// ---------------------------------------------------------------------
-
-function ecranNouveauMotDePasse() {
-  racine().innerHTML =
-    '<main class="ecran-connexion papier">' +
-    '<form class="boite" id="formNouveau" novalidate>' +
-    (etat.bienvenue
-      ? '<div>' + LOGO_LIVRE + '<h1 class="titre-main grand">Bienvenue !</h1>' +
-        '<p class="sous-titre">Choisissez votre mot de passe pour entrer dans Le Gai Savoir.</p></div>'
-      : '<h1 class="titre-main moyen">Nouveau mot de passe</h1>' + '<a class="lien-bouton" href="#/accueil">Annuler</a>') +
-    '<div class="message erreur" id="msgNouveau" hidden></div>' +
-    '<div class="champ"><label for="txtNouveau">Choisissez un mot de passe (6 caractères au moins)</label>' +
-    '<input id="txtNouveau" type="password" autocomplete="new-password" required></div>' +
-    '<div class="champ"><label for="txtConfirmation">Retapez-le</label>' +
-    '<input id="txtConfirmation" type="password" autocomplete="new-password" required></div>' +
-    '<button class="bouton plein large" type="submit">Enregistrer</button>' +
-    "</form></main>";
-
-  document.getElementById("formNouveau").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const msg = document.getElementById("msgNouveau");
-    const motDePasse = document.getElementById("txtNouveau").value;
-    const montrer = (t) => { msg.textContent = t; msg.hidden = false; };
-    if (motDePasse.length < 6) return montrer("Le mot de passe doit contenir au moins 6 caractères.");
-    if (motDePasse !== document.getElementById("txtConfirmation").value) return montrer("Les deux mots de passe ne sont pas identiques.");
-    const { data: { session } } = await etat.supabase.auth.getSession();
-    if (!session) return montrer("Le lien reçu par email n'est plus valable. Demandez-en un nouveau avec « Mot de passe oublié ? ».");
-    const { error } = await etat.supabase.auth.updateUser({ password: motDePasse });
-    if (error) return montrer(messageErreur(error));
-    etat.bienvenue = false;
-    location.hash = "#/accueil";
-  });
 }
 
 // ---------------------------------------------------------------------
@@ -316,7 +229,6 @@ async function ecranAccueil() {
     "</section>" +
     '<div id="zoneAccueil" class="accueil-suite"></div>' +
     '<div class="barre-actions ne-pas-imprimer">' +
-    '<a class="bouton" href="#/nouveau-mot-de-passe">Changer mon mot de passe</a>' +
     '<button class="bouton" id="btnRevisionsOnOff">' +
     (p.revisions_actives === false ? "Activer les révisions" : "Désactiver les révisions") + "</button>" +
     "</div>" +

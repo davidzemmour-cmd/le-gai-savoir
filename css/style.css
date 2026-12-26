@@ -100,7 +100,7 @@ button, input, select, textarea { font: inherit; }
 .bouton.rouge { border-color: var(--rouge-fonce); color: var(--rouge-fonce); }
 .bouton.ocre { border-color: var(--ocre); color: var(--ocre-fonce); }
 .bouton.large { width: 100%; }
-.separateur-connexion { text-align: center; color: var(--texte-doux); font-size: 14px; margin: 4px 0 0; }
+.aide-connexion { text-align: center; color: var(--texte-doux); font-size: 14px; margin: 4px 0 0; }
 
 .lien-bouton {
   background: none;
