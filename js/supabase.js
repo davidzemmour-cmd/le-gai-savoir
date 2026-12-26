@@ -59,8 +59,10 @@ export function retirerConnexion() {
   try { localStorage.removeItem(CLE_CONNEXION); } catch { /* rien de gardé */ }
 }
 
+// detectSessionInUrl: false : un ancien lien recu par e-mail n'ouvre plus de session,
+// la seule connexion est celle de RadioApps (js/radioapps.js)
 export const supabase = createClient(SUPABASE_URL, SUPABASE_CLE_PUBLIQUE, {
-  auth: { storageKey: CLE_CONNEXION, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  auth: { storageKey: CLE_CONNEXION, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   global: { fetch: surveillerConnexion },
 });
 

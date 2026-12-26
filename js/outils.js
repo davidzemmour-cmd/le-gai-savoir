@@ -54,17 +54,6 @@ export const LOGO_LIVRE =
   '<path d="M13 28l14 2M13 34l14 2M13 40l14 2" stroke="#1E3A8A" stroke-width="2"/>' +
   '<path d="M37 30l14-2M37 36l14-2M37 42l14-2" stroke="#C0392B" stroke-width="2"/></svg>';
 
-// Traduit les messages d'erreur courants de Supabase
-export function messageErreur(erreur) {
-  const m = String(erreur?.message ?? erreur ?? "");
-  if (/Invalid login credentials/i.test(m)) return "Email ou mot de passe incorrect.";
-  if (/Email not confirmed/i.test(m)) return "Votre adresse email n'a pas encore été confirmée.";
-  if (/Password should be at least/i.test(m)) return "Le mot de passe doit contenir au moins 6 caractères.";
-  if (/rate limit|too many/i.test(m)) return "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
-  if (/Failed to fetch|NetworkError/i.test(m)) return "Impossible de joindre le serveur. Vérifiez votre connexion Internet.";
-  return "Une erreur est survenue : " + m;
-}
-
 // Revisions du jour (1.10.1) : les cartes « Dictée » dues passent en premier et ne comptent pas
 // dans la limite de cartes par jour ; les autres cartes s'arretent a cette limite.
 export const NOTION_DICTEE = "Dictée";

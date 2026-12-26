@@ -17,10 +17,18 @@
 - Affichage des nombres (1.10.0) : une seule fonction `nombre` (`js/outils.js`), virgule, 2 décimales au plus, utilisée partout (copie, bilans, historique, parents). Dans une dictée, le numéro de question « 1. » n'est plus affiché : il collait visuellement à la note (« 1. » + « 16 / 20 » se lisait « 1.16 / 20 »).
 - Alerte e-mail (1.10.0, `corriger-controle`) : texte « dictée », note sur 20 et mots ratés ; réglage « Alertes email » respecté ; jamais bloquante ; pas d'alerte pour un adulte dont les contrôles sont désactivés.
 
+## Connexion (1.14.0)
+
+- Une seule façon de se connecter : « Se connecter avec RadioApps » (`js/radioapps.js`). L'écran de connexion contient le titre, le message d'information éventuel, ce bouton, la phrase « La connexion se fait avec votre compte RadioApps. » et la signature RadioApps.
+- Le mot de passe (création, changement, oubli) est géré par RadioApps : aucun écran de mot de passe dans l'application.
+- Un ancien lien reçu par e-mail (invitation, réinitialisation, même expiré) ou l'ancienne adresse `#/nouveau-mot-de-passe` n'ouvre plus de session : il est retiré de l'adresse et mène à l'écran de connexion, sans message d'erreur (ou à l'accueil si la personne est déjà connectée).
+- Le fournisseur e-mail reste actif dans Supabase : la connexion RadioApps s'en sert (`verifyOtp`).
+- Tests : `tests/connexion.test.mjs`.
+
 ## Déconnexion (1.12.0)
 
 - « Se déconnecter » déconnecte la personne de toutes ses applications RadioApps (RadioApps, Transcripteur, Le Gai Savoir), sur tous ses appareils. Sous le bouton : « Vous serez déconnecté de toutes vos applications RadioApps, sur tous vos appareils. »
-- Trois endroits, même comportement (`js/deconnexion.js`) : bas de l'accueil, menu de gauche (ordinateur) et écran « Profil introuvable ». La connexion par e-mail et mot de passe utilise les mêmes boutons.
+- Trois endroits, même comportement (`js/deconnexion.js`) : bas de l'accueil, menu de gauche (ordinateur) et écran « Profil introuvable ».
 - Fonction Supabase `deconnexion-generale` (installée dans Supabase, hors de ce dépôt) : appelée en POST avec la connexion en cours de la personne, sans e-mail ni autre information ; elle ferme toutes ses connexions.
 - Pendant l'appel (20 secondes au plus au total), le bouton est désactivé et affiche « Déconnexion en cours… » ; un seul appel à la fois.
 - Réponse 200 : la connexion de cet appareil seulement est effacée en local, puis l'écran de connexion s'affiche.
@@ -42,6 +50,8 @@
 
 ## Historique
 
+- 2026-12-26 - 1.14.0 : l'ancienne connexion par e-mail et mot de passe est retirée ; la seule connexion est « Se connecter avec RadioApps » (aucun changement dans Supabase) ; à valider.
+- 2026-12-26 - 1.13.0 (demande n° 26) validée en ligne par le propriétaire.
 - 2026-12-26 - 1.13.0 : les écrans restés ouverts après une déconnexion faite ailleurs se ferment en une minute environ, sans interrompre un contrôle ou une dictée (aucun changement dans Supabase) ; à valider.
 - 2026-12-26 - 1.12.0 (demande n° 25) validée en ligne par David.
 - 2026-12-25 - 1.12.0 : « Se déconnecter » ferme toutes les connexions de la personne, dans toutes ses applications RadioApps et sur tous ses appareils (fonction `deconnexion-generale`, déjà installée dans Supabase) ; à valider.
